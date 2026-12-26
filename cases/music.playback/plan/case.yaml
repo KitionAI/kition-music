@@ -1,0 +1,18 @@
+format: 1
+id: music.playback/plan
+feature: music.playback
+intent: >-
+  The player is given what an export renders. A track is the same strip whatever else of the song
+  changes, so its sound goes on through an edit, and the metronome tells every counted beat.
+layer: gate
+dimension: function
+source:
+  kind: synthetic
+  from: "songs built with the kit's own commands"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-music-kit, test: editor, filter: the_player_is_given_the_song }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-22"

@@ -1,0 +1,17 @@
+format: 1
+id: music.file/committed
+feature: music.file
+intent: >-
+  The songs this repository ships are what the engine writes.
+layer: gate
+dimension: conversion
+source:
+  kind: synthetic
+  from: "songs built with the kit's own commands"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-music-kit, test: committed, filter: committed_songs_are_as_the_engine_writes_them }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-22"

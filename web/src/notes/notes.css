@@ -1,0 +1,331 @@
+/* The note editors: the row of tools, the piano roll and the step grid. */
+.music-notes {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.music-notes-tools {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  border-bottom: 1px solid var(--kit-border);
+}
+
+.music-notes-tools > * {
+  flex: none;
+}
+
+.music-notes-tools > .music-transport-rest {
+  flex: 1;
+}
+
+.music-notes-gap {
+  width: 4px;
+}
+
+.music-notes-group {
+  display: inline-flex;
+}
+
+.music-notes-name {
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 600;
+}
+
+.music-notes-nothing {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 16px;
+  color: var(--kit-text-muted);
+  font-size: var(--kui-font-size-md);
+  text-align: center;
+}
+
+.music-notes-nothing p {
+  margin: 0;
+}
+
+/* The roll is one drawing under a layer that scrolls; what scrolls holds only places for the pointer. */
+.music-roll {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+
+.music-roll-canvas {
+  position: absolute;
+  inset: 0;
+}
+
+.music-roll-scroll {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+}
+
+.music-roll-view {
+  position: sticky;
+  top: 0;
+  left: 0;
+  display: grid;
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.music-roll-grid {
+  position: relative;
+  overflow: hidden;
+  touch-action: none;
+  outline: none;
+}
+
+.music-roll-grid:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--kit-primary);
+}
+
+.music-roll-layer {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+}
+
+.music-roll-note {
+  position: absolute;
+}
+
+.music-roll-keys,
+.music-roll-ruler,
+.music-roll-velocity {
+  touch-action: none;
+}
+
+.music-roll-keys {
+  cursor: pointer;
+}
+
+.music-roll-velocity {
+  cursor: ns-resize;
+}
+
+.music-roll-caption {
+  padding: 6px;
+  color: var(--kit-text-muted);
+  font-size: var(--kui-font-size-2xs);
+  text-align: right;
+}
+
+.music-roll-playhead {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: var(--kit-danger);
+  pointer-events: none;
+}
+
+.music-steps {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  background: var(--kit-surface);
+}
+
+.music-steps-size {
+  display: grid;
+  min-width: 100%;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.music-steps-corner,
+.music-steps-head {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--kit-surface);
+  border-bottom: 1px solid var(--kit-border);
+}
+
+.music-steps-corner,
+.music-steps-names {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  background: var(--kit-surface);
+  border-right: 1px solid var(--kit-border);
+}
+
+.music-steps-corner {
+  z-index: 3;
+}
+
+.music-steps-head {
+  grid-column: 2 / -1;
+}
+
+.music-steps-head > span {
+  position: absolute;
+  padding-left: 4px;
+  color: var(--kit-text-muted);
+  font-size: var(--kui-font-size-xs);
+  line-height: 21px;
+}
+
+.music-steps-head > span[data-bar] {
+  color: var(--kit-text);
+  font-weight: 600;
+}
+
+.music-steps-name {
+  display: block;
+  width: 100%;
+  padding: 0 8px;
+  border: 0;
+  background: none;
+  color: var(--kit-text-muted);
+  font: inherit;
+  font-size: var(--kui-font-size-xs);
+  text-align: right;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  touch-action: none;
+}
+
+.music-steps-name:hover {
+  color: var(--kit-text);
+}
+
+.music-steps-name:active {
+  background: var(--kit-primary-soft);
+}
+
+.music-steps-name:focus-visible {
+  outline: 2px solid var(--kit-primary);
+  outline-offset: -2px;
+}
+
+.music-steps-cells {
+  position: relative;
+  outline: none;
+  touch-action: none;
+}
+
+.music-step {
+  position: absolute;
+  display: block;
+  padding: 2px 2px 1px 3px;
+  border: 0;
+  border-left: 1px solid transparent;
+  background: none;
+  cursor: pointer;
+}
+
+.music-step[data-opens='beat'] {
+  border-left-color: var(--kit-border);
+}
+
+.music-step[data-opens='bar'] {
+  border-left-color: color-mix(in srgb, var(--kit-text-muted) 60%, transparent);
+}
+
+.music-step-face {
+  position: relative;
+  display: block;
+  height: 100%;
+  overflow: hidden;
+  border-radius: var(--kui-radius-sm);
+  background: color-mix(in srgb, var(--kit-text) 5%, transparent);
+}
+
+.music-step[data-shaded] .music-step-face {
+  background: color-mix(in srgb, var(--kit-text) 10%, transparent);
+}
+
+.music-step:hover .music-step-face {
+  background: color-mix(in srgb, var(--kit-text) 16%, transparent);
+}
+
+.music-step[aria-pressed='true'] .music-step-face {
+  background: color-mix(in srgb, var(--step) 30%, var(--kit-surface));
+}
+
+.music-step-fill {
+  position: absolute;
+  inset: auto 0 0;
+  background: var(--step);
+}
+
+.music-step[data-muted] .music-step-face {
+  background: none;
+  box-shadow: inset 0 0 0 1px var(--step);
+}
+
+.music-step[data-muted] .music-step-fill {
+  opacity: 0.25;
+}
+
+.music-step[data-selected] .music-step-face::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 2px solid var(--kit-text);
+  border-radius: inherit;
+}
+
+/* A press never focuses a step, so the focus always comes from the keys. */
+.music-step:focus {
+  z-index: 1;
+  outline: 2px solid var(--kit-primary);
+  outline-offset: -1px;
+}
+
+/* A note that sounds on past its step. */
+.music-step-tail {
+  position: absolute;
+  top: calc(50% - 2px);
+  left: calc(100% - 2px);
+  z-index: 1;
+  height: 4px;
+  border-radius: 0 2px 2px 0;
+  background: var(--step);
+  opacity: 0.55;
+  pointer-events: none;
+}
+
+/* A note that starts between two steps: a mark where it is. */
+.music-steps-between {
+  position: absolute;
+  width: 3px;
+  height: 16px;
+  margin-top: 3px;
+  border-radius: 1px;
+  background: var(--step);
+  box-shadow: 0 0 0 1px var(--kit-surface);
+  pointer-events: none;
+}
+
+.music-steps-lit {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  background: var(--kit-primary-soft);
+  pointer-events: none;
+}

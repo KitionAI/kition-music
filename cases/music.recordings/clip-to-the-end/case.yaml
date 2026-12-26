@@ -1,0 +1,18 @@
+format: 1
+id: music.recordings/clip-to-the-end
+feature: music.recordings
+intent: >-
+  A clip on an audio track plays a recording at its own speed to its end, whatever the tempos
+  are; a pattern on an audio track and a recording on an instrument track are refused.
+layer: gate
+dimension: function
+source:
+  kind: synthetic
+  from: "songs built with the kit's own commands"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-music-model, test: recordings, filter: a_clip_plays_a_recording_to_its_end }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-22"

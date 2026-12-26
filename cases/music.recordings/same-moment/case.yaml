@@ -1,0 +1,18 @@
+format: 1
+id: music.recordings/same-moment
+feature: music.recordings
+intent: >-
+  A clip of a recording that is moved or copied, alone or with its section, begins at the moment of the
+  recording at which it began, also where the tempo is another.
+layer: gate
+dimension: function
+source:
+  kind: synthetic
+  from: "songs built with the kit's own commands"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-music-model, test: recordings, filter: a_clip_begins_at_the_same_moment_of_its_recording_wherever_it_goes }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-22"

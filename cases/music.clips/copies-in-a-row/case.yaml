@@ -1,0 +1,18 @@
+format: 1
+id: music.clips/copies-in-a-row
+feature: music.clips
+intent: >-
+  A pattern looped in one clip, that clip split, and copies of it in a row are the same score
+  and the same MIDI file.
+layer: gate
+dimension: function
+source:
+  kind: synthetic
+  from: "songs built with the kit's own commands"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-music-model, test: play, filter: copies_in_a_row_sound_as_the_pattern_looped }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-22"

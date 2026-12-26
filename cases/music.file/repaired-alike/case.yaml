@@ -1,0 +1,17 @@
+format: 1
+id: music.file/repaired-alike
+feature: music.file
+intent: >-
+  Whoever repairs a song repairs it alike, so two copies do not drift apart.
+layer: gate
+dimension: conversion
+source:
+  kind: synthetic
+  from: "songs built with the kit's own commands"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-music-kdm, test: repair, filter: whoever_repairs_a_song_repairs_it_alike }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-22"

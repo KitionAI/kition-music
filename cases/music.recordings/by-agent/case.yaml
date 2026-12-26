@@ -1,0 +1,18 @@
+format: 1
+id: music.recordings/by-agent
+feature: music.recordings
+intent: >-
+  An agent adds an audio file by its path, plays it on a track and in a sampler, and measures
+  and exports the song; the file of the song carries it elsewhere.
+layer: gate
+dimension: ai
+source:
+  kind: synthetic
+  from: "songs built with the kit's own commands"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-music, test: agent, filter: an_agent_brings_in_an_audio_file }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-22"

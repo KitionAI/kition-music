@@ -1,0 +1,17 @@
+format: 1
+id: music.clips/fade-over-a-split
+feature: music.clips
+intent: >-
+  A clip split inside a fade has the level it had, sample for sample.
+layer: gate
+dimension: fidelity
+source:
+  kind: synthetic
+  from: "songs built with the kit's own commands"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-music-model, test: score, filter: a_fade_goes_on_over_a_split }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-22"

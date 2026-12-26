@@ -1,0 +1,31 @@
+format: 1
+id: music.sound/page-alike
+feature: music.sound
+intent: >-
+  The editor's export dialog, in Chromium, writes the sample song as the WAV files a
+  headless process does, byte for byte; an export is stopped without a file or an error, and stems
+  are a file for each track.
+layer: gate
+dimension: fidelity
+source:
+  kind: synthetic
+  from: "songs built with the kit's own commands"
+  license: owned
+input: []
+steps:
+  - exec:
+      cmd: [node, web/tests/export.mjs, chromium]
+expected:
+  - { actual: "out:exec", compare: exit, value: 0 }
+reference:
+  - id: sound
+    tool: KITION
+    version: "32ebc70, kition-sdk e69f5412"
+    platform: "macOS arm64; the Linux x86-64 of CI, Chromium and WebKit make the same bytes"
+    made: "2026-12-22"
+    how: "file.export of web/public/sample/Sample.kmusic as WAV of 16 and of 24 bits; the size and the FNV-1a digest of each file"
+    kind: self
+since: "2026-12-22"
+timeout_s: 60
+requires: [chromium]
+tags: [browser]

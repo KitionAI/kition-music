@@ -1,0 +1,18 @@
+format: 1
+id: music.check/pitches-played
+feature: music.check
+intent: >-
+  A pitch an instrument does not have is told only of notes that are played, not of one after its
+  pattern's end, or in a part of the pattern that no clip plays.
+layer: gate
+dimension: ai
+source:
+  kind: synthetic
+  from: "songs built with the kit's own commands"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-music-kit, test: checks, filter: pitches_nobody_plays_are_not_told }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-22"

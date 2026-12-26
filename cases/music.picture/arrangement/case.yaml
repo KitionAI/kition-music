@@ -1,0 +1,17 @@
+format: 1
+id: music.picture/arrangement
+feature: music.picture
+intent: >-
+  Each clip is in its track's row at its place in the song.
+layer: gate
+dimension: fidelity
+source:
+  kind: synthetic
+  from: "songs built with the kit's own commands"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-music-picture, test: picture, filter: the_arrangement_shows_each_clip_in_its_row_and_place }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-22"

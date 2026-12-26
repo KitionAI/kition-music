@@ -1,0 +1,18 @@
+format: 1
+id: music.sounds/recorded-pitches
+feature: music.sounds
+intent: >-
+  Each instrument that plays recordings of a real one is heard on its lowest and its highest pitch
+  and between them, and the drum kit with every drum it has.
+layer: gate
+dimension: fidelity
+source:
+  kind: synthetic
+  from: "songs built with the kit's own commands"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-music, test: instruments, filter: every_recorded_instrument_is_heard_on_all_its_pitches }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-23"

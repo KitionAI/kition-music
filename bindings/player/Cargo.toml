@@ -1,0 +1,17 @@
+[package]
+name = "kition-music-player"
+description = "The song's player for the editor's audio thread: a WebAssembly module an AudioWorkletProcessor calls."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[lints]
+workspace = true
+
+[dependencies]
+kition-media-music-worklet = { workspace = true }

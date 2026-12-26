@@ -1,0 +1,18 @@
+format: 1
+id: music.sound/stem-files
+feature: music.sound
+intent: >-
+  Exported as stems, a song is a file for each track that plays into the master, named after it;
+  added together they are the mix before the master.
+layer: gate
+dimension: function
+source:
+  kind: synthetic
+  from: "songs built with the kit's own commands"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-music-kit, test: sound, filter: stems_are_a_file_for_each_track_and_add_up }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-22"

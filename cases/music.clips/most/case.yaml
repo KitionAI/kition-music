@@ -1,0 +1,18 @@
+format: 1
+id: music.clips/most
+feature: music.clips
+intent: >-
+  No command makes more clips than a song may have, and one that is refused leaves the song as it
+  was.
+layer: gate
+dimension: robustness
+source:
+  kind: synthetic
+  from: "songs built with the kit's own commands"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-music-model, test: commands, filter: a_song_holds_no_more_clips_than_it_may }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-22"

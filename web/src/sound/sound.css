@@ -1,0 +1,383 @@
+/* The sound of a track: its instrument beside its effects. */
+.music-sound {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  background: var(--kit-surface);
+  font-size: var(--kui-font-size-sm);
+}
+
+.music-sound-pane {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.music-sound-pane + .music-sound-pane {
+  border-left: 1px solid var(--kit-border);
+}
+
+.music-sound-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+  padding: 6px 8px;
+}
+
+.music-sound-head .kui-select {
+  width: auto;
+  min-width: 0;
+}
+
+.music-sound-title {
+  color: var(--kit-text-muted);
+  font-weight: 600;
+}
+
+.music-sound-rest {
+  flex: 1;
+}
+
+.music-sound-body {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden auto;
+  padding: 2px 8px 12px;
+}
+
+.music-sound-none {
+  margin: 24px 0;
+  color: var(--kit-text-muted);
+  text-align: center;
+}
+
+.music-track-choice {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.music-track-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+/* A form of parameters: as many columns as there is room for. */
+.music-params {
+  container-type: inline-size;
+}
+
+.music-params-group {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 256px), 1fr));
+  gap: 2px 16px;
+}
+
+.music-params > * + * {
+  margin-top: 6px;
+}
+
+.music-params-name {
+  grid-column: 1 / -1;
+  color: var(--kit-text-muted);
+  font-size: var(--kui-font-size-xs);
+  font-weight: 600;
+}
+
+.music-param {
+  display: grid;
+  grid-template-columns: 84px minmax(48px, 1fr) 88px 36px;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  height: 26px;
+}
+
+.music-param > .kui-select {
+  grid-column: 2 / 4;
+}
+
+.music-param > .kui-switch {
+  grid-column: 2;
+  justify-self: start;
+}
+
+.music-param > .music-param-marks {
+  grid-column: 4;
+}
+
+.music-param-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.music-param[data-changed] .music-param-name,
+.music-param-narrow[data-changed] .kui-number-field-label {
+  color: var(--kit-primary);
+}
+
+.music-param .kui-number-field {
+  width: 100%;
+}
+
+.music-param-marks {
+  display: flex;
+  justify-content: flex-end;
+  gap: 2px;
+}
+
+.music-param-marks .kui-icon-button {
+  color: var(--kit-text-muted);
+}
+
+/* The way to automate shows on the row that is pointed at; one that is automated always shows it. */
+.music-param-automation:not([aria-pressed='true']) {
+  opacity: 0;
+}
+
+:is(.music-param, .music-effect-amount):hover .music-param-automation,
+.music-param-automation:focus-visible {
+  opacity: 1;
+}
+
+.music-param-automation[aria-pressed='true'] {
+  color: var(--kit-primary);
+}
+
+/* The bands of an equalizer: a row each. */
+.music-params-row {
+  display: grid;
+  grid-template-columns: 52px 32px minmax(84px, 1fr) repeat(3, minmax(84px, 1.2fr));
+  align-items: center;
+  gap: 4px 6px;
+}
+
+.music-params > .music-params-row + .music-params-row {
+  margin-top: 2px;
+}
+
+.music-params-row .music-params-name {
+  grid-column: auto;
+  white-space: nowrap;
+}
+
+.music-param-narrow {
+  display: flex;
+  gap: 0;
+}
+
+.music-param-narrow:has(> .kui-switch) .music-param-name,
+.music-param-narrow:has(> .kui-select) .music-param-name {
+  display: none;
+}
+
+.music-param-narrow > .kui-select {
+  width: 100%;
+}
+
+.music-param-narrow .kui-number-field-label {
+  padding: 0 4px;
+}
+
+.music-param-narrow .kui-number-field-input {
+  padding: 0 2px;
+}
+
+.music-param-narrow .kui-number-field-unit {
+  padding-right: 4px;
+}
+
+@container (max-width: 520px) {
+  .music-params-row {
+    grid-template-columns: 52px 32px minmax(0, 1fr) minmax(0, 1fr);
+    padding-bottom: 4px;
+  }
+
+  .music-params-row > :nth-child(5) {
+    grid-column: 3;
+  }
+}
+
+/* Keys and drums to try the sound with. */
+.music-keys {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 560px;
+  margin-bottom: 8px;
+}
+
+.music-keys-field {
+  position: relative;
+  flex: 1;
+  height: 52px;
+  border: 1px solid var(--kit-border);
+  border-radius: var(--kui-radius-sm);
+  background: var(--kit-surface-muted);
+  overflow: hidden;
+  touch-action: none;
+}
+
+.music-key {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  box-sizing: border-box;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding-bottom: 2px;
+  border-right: 1px solid var(--kit-border);
+  background: var(--kit-surface);
+  color: var(--kit-text-muted);
+  font-size: 9px;
+  user-select: none;
+}
+
+.music-key[data-black] {
+  z-index: 1;
+  bottom: 40%;
+  border: 0;
+  border-radius: 0 0 var(--kui-radius-xs) var(--kui-radius-xs);
+  background: color-mix(in srgb, var(--kit-text) 78%, var(--kit-surface));
+}
+
+.music-key[data-outside] {
+  opacity: 0.45;
+}
+
+.music-key[data-down],
+.music-drum[data-down] {
+  background: var(--kit-primary);
+  color: var(--kit-primary-text);
+}
+
+.music-key:focus-visible,
+.music-drum:focus-visible {
+  outline: 2px solid var(--kit-primary);
+  outline-offset: -2px;
+}
+
+.music-drums {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+  gap: 4px;
+  margin-top: 12px;
+  touch-action: none;
+}
+
+.music-drum {
+  overflow: hidden;
+  height: 26px;
+  padding: 0 6px;
+  border: 1px solid var(--kit-border);
+  border-radius: var(--kui-radius-sm);
+  background: var(--kit-surface);
+  font-size: var(--kui-font-size-xs);
+  line-height: 24px;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  box-sizing: border-box;
+  cursor: pointer;
+  user-select: none;
+}
+
+.music-drum:hover:not([data-down]) {
+  background: var(--kit-surface-muted);
+}
+
+/* Effects. */
+.music-effect-place {
+  position: relative;
+  min-height: 6px;
+  padding-top: 6px;
+}
+
+.music-effect-place[data-drop]::before {
+  content: '';
+  position: absolute;
+  inset: 2px 0 auto;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--kit-primary);
+}
+
+.music-effect {
+  border: 1px solid var(--kit-border);
+  border-radius: var(--kit-radius-control);
+  background: var(--kit-surface);
+}
+
+.music-effect[data-dragged] {
+  opacity: 0.5;
+}
+
+.music-effect-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  padding: 0 8px 0 4px;
+}
+
+.music-effect-grip {
+  flex: none;
+  display: inline-flex;
+  color: var(--kit-text-muted);
+  cursor: grab;
+  touch-action: none;
+}
+
+.music-effect-name {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 100%;
+  overflow: hidden;
+  padding: 0;
+  border: 0;
+  border-radius: var(--kui-radius-sm);
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.music-effect-name svg {
+  flex: none;
+  color: var(--kit-text-muted);
+  transition: transform 120ms ease;
+}
+
+.music-effect-name[aria-expanded='true'] svg {
+  transform: rotate(90deg);
+}
+
+.music-effect-amount {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.music-effect > .music-params {
+  padding: 2px 8px 8px 24px;
+}
+
+.music-effect[data-off] > .music-params,
+.music-effect[data-off] .music-effect-name {
+  opacity: 0.55;
+}

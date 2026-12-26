@@ -1,0 +1,17 @@
+format: 1
+id: music.clips/unique
+feature: music.clips
+intent: >-
+  A clip gets a pattern of its own while the others keep the shared one.
+layer: gate
+dimension: function
+source:
+  kind: synthetic
+  from: "songs built with the kit's own commands"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-music-model, test: commands, filter: a_clip_gets_a_pattern_of_its_own }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-22"

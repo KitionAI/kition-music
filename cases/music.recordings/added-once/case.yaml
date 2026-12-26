@@ -1,0 +1,20 @@
+format: 1
+id: music.recordings/added-once
+feature: music.recordings
+intent: >-
+  An audio file is a recording of the song once, however often it is added; it is renamed, and a
+  song takes an hour of them, each at most 30 minutes long.
+layer: gate
+dimension: function
+source:
+  kind: synthetic
+  from: "songs built with the kit's own commands"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-music-model, test: recordings, filter: a_file_is_added_once_and_named_again }
+  - cargo-test: { package: kition-music-model, test: recordings, filter: a_song_takes_an_hour_of_recordings_each_of_half_an_hour }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-22"

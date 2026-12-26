@@ -1,0 +1,18 @@
+format: 1
+id: music.editor.arrange/refused-while-shared
+feature: music.editor.arrange
+intent: >-
+  Where others have a part of a gesture when it is refused, all of its steps are undone, for them too, and
+  what was done before the gesture stays.
+layer: gate
+dimension: function
+source:
+  kind: synthetic
+  from: "songs built with the kit's own commands"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-music-kit, filter: a_refused_gesture_others_have_a_part_of_is_undone }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-22"

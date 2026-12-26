@@ -1,0 +1,17 @@
+format: 1
+id: music.clips/ends-with-its-part
+feature: music.clips
+intent: >-
+  A held note ends with its clip as soon as the next clip does not go on where that one stopped.
+layer: gate
+dimension: function
+source:
+  kind: synthetic
+  from: "songs built with the kit's own commands"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-music-model, test: play, filter: a_held_note_ends_where_nothing_continues_its_clip }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-22"

@@ -1,0 +1,17 @@
+format: 1
+id: music.fit/tempo-rest
+feature: music.fit
+intent: >-
+  The tempo takes up what whole phrases leave, within the change allowed.
+layer: gate
+dimension: function
+source:
+  kind: synthetic
+  from: "songs built with the kit's own commands"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-music-model, test: fit, filter: the_tempo_takes_up_the_rest }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-22"

@@ -1,0 +1,17 @@
+format: 1
+id: music.midi/not-midi
+feature: music.midi
+intent: >-
+  A file that is not MIDI is refused.
+layer: gate
+dimension: conversion
+source:
+  kind: synthetic
+  from: "songs built with the kit's own commands"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-music-kit, test: files, filter: what_is_not_midi_is_refused }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-22"

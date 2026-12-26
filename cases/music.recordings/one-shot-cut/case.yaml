@@ -1,0 +1,18 @@
+format: 1
+id: music.recordings/one-shot-cut
+feature: music.recordings
+intent: >-
+  A one-shot that plays on for more than 30 seconds after the end of the song is cut there, and the check
+  says so, also when the recording is silent just then.
+layer: gate
+dimension: function
+source:
+  kind: synthetic
+  from: "songs built with the kit's own commands"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-music-kit, test: recordings, filter: a_one_shot_cut_at_the_end_is_told }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-22"

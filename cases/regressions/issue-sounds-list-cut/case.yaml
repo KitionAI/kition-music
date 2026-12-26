@@ -1,0 +1,20 @@
+format: 1
+id: regressions/issue-sounds-list-cut
+feature: music.agent.observe
+intent: >-
+  An agent reads every instrument and effect there is, and each one with all its parameters, in
+  answers that are not cut: `preset.list` answers names, and parameters for the `kind` asked for. It
+  answered every parameter of everything, so an agent was given 6 of the 11 effects and no reverb.
+layer: gate
+dimension: ai
+source:
+  kind: synthetic
+  from: "songs built with the kit's own commands"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-music, test: agent, filter: an_agent_reads_every_sound_there_is }
+  - cargo-test: { package: kition-music-model, test: commands, filter: a_list_of_sounds_is_short_and_one_sound_is_whole }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-22"

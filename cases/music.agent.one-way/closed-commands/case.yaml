@@ -1,0 +1,17 @@
+format: 1
+id: music.agent.one-way/closed-commands
+feature: music.agent.one-way
+intent: >-
+  A command an agent may not run is refused with the tool that does it.
+layer: gate
+dimension: ai
+source:
+  kind: synthetic
+  from: "songs built with the kit's own commands"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-music, test: one_way, filter: a_shared_command_names_the_tool_that_does_it }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-22"

@@ -1,0 +1,18 @@
+format: 1
+id: music.recordings/largest-files
+feature: music.recordings
+intent: >-
+  A song with the largest audio files it takes, none of which gets smaller when it is packed, is
+  one that can be opened again.
+layer: gate
+dimension: data-safety
+source:
+  kind: synthetic
+  from: "songs built with the kit's own commands"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-music-kdm, test: file, filter: the_largest_files_a_song_takes_can_be_read_again }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-22"

@@ -1,0 +1,18 @@
+format: 1
+id: music.recordings/import-outlasts-edit
+feature: music.recordings
+intent: >-
+  An edit made while several files are read for one import costs none of them. When there is no
+  room, the oldest go, and no more than are in the way.
+layer: gate
+dimension: function
+source:
+  kind: synthetic
+  from: "songs built with the kit's own commands"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-music-kit, filter: an_edit_between_the_files_of_an_import_costs_none_of_them }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-22"

@@ -1,0 +1,17 @@
+format: 1
+id: music.recordings/no-room
+feature: music.recordings
+intent: >-
+  A file that there is no room for is refused with what to do, and nothing is let go of for it.
+layer: gate
+dimension: robustness
+source:
+  kind: synthetic
+  from: "songs built with the kit's own commands"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-music-kit, filter: a_file_there_is_no_room_for_is_refused }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-22"

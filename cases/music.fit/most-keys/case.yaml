@@ -1,0 +1,18 @@
+format: 1
+id: music.fit/most-keys
+feature: music.fit
+intent: >-
+  A song is not made so long that its phrases bring more automation keys, tempos or meters than
+  there may be, and one that would be says so.
+layer: gate
+dimension: robustness
+source:
+  kind: synthetic
+  from: "songs built with the kit's own commands"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-music-model, test: commands, filter: a_song_made_longer_keeps_to_the_most_keys_and_tempos }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-22"

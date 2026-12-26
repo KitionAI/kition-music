@@ -1,0 +1,17 @@
+format: 1
+id: music.midi/round-trip
+feature: music.midi
+intent: >-
+  Notes, tempos, time signatures, key and sections come back from a file this kit wrote.
+layer: gate
+dimension: conversion
+source:
+  kind: synthetic
+  from: "songs built with the kit's own commands"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-music-model, test: play, filter: a_song_survives_a_midi_file }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-22"

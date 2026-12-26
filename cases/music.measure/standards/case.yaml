@@ -1,0 +1,17 @@
+format: 1
+id: music.measure/standards
+feature: music.measure
+intent: >-
+  Loudness and true peak of known tones are what EBU Tech 3341 says.
+layer: gate
+dimension: ai
+source:
+  kind: synthetic
+  from: "songs and signals made by the test"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-music-sound, test: sound, filter: loudness_and_peak_are_the_standards }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-22"

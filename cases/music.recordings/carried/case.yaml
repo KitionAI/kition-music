@@ -1,0 +1,21 @@
+format: 1
+id: music.recordings/carried
+feature: music.recordings
+intent: >-
+  A song made where no host keeps files carries them in its own file, and opens with them.
+layer: gate
+dimension: conversion
+source:
+  kind: synthetic
+  from: "songs built with the kit's own commands"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-music-kit, test: recordings, filter: a_file_carries_what_no_host_keeps }
+  - cargo-test: { package: kition-music-kit, test: recordings, filter: a_file_changed_elsewhere_brings_its_recordings }
+  - cargo-test: { package: kition-music-kdm, test: file, filter: a_file_carries_its_recordings }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-22"

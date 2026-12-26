@@ -1,0 +1,17 @@
+format: 1
+id: music.agent.one-way/undo-guard
+feature: music.agent.one-way
+intent: >-
+  An agent's undo with a `basis` takes back its own step, unless another wrote over it.
+layer: gate
+dimension: collab
+source:
+  kind: synthetic
+  from: "songs built with the kit's own commands"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-music, test: one_way, filter: an_undo_with_a_basis_gives_way_too }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-22"

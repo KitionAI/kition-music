@@ -1,0 +1,17 @@
+format: 1
+id: music.check/order
+feature: music.check
+intent: >-
+  Errors come before what may be meant.
+layer: gate
+dimension: ai
+source:
+  kind: synthetic
+  from: "songs built with the kit's own commands"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-music-kit, test: checks, filter: errors_come_first }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-22"

@@ -1,0 +1,18 @@
+[package]
+name = "kition-music-model"
+description = "The Music kit's commands: their catalogue, what each does to a song, and fitting a song to a length."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+kition-kit = { workspace = true }
+kition-media-audio-dsp = { workspace = true }
+kition-media-music = { workspace = true }
+kition-music-kdm = { workspace = true }
+serde_json = { workspace = true }

@@ -1,0 +1,140 @@
+[
+  {
+    "code": "music.missing-pattern",
+    "severity": "error",
+    "summary": "A clip plays a pattern that is not in the song.",
+    "fixture": "check-missing-pattern.kmusic"
+  },
+  {
+    "code": "music.missing-recording",
+    "severity": "error",
+    "summary": "The audio file of a recording that is played is not there, or a clip or a sampler plays a recording that is not in the song.",
+    "fixture": "check-missing-recording.kmusic"
+  },
+  {
+    "code": "music.missing-route",
+    "severity": "error",
+    "summary": "A track plays into, or is sent to, a track that is not in the song.",
+    "fixture": "check-missing-route.kmusic"
+  },
+  {
+    "code": "music.unknown-instrument",
+    "severity": "error",
+    "summary": "A track's instrument is of a kind this version does not have, so the track is not heard.",
+    "fixture": "check-unknown-instrument.kmusic"
+  },
+  {
+    "code": "music.unknown-effect",
+    "severity": "error",
+    "summary": "An effect is of a kind this version does not have, so sound passes it unchanged.",
+    "fixture": "check-unknown-effect.kmusic"
+  },
+  {
+    "code": "music.silent-song",
+    "severity": "error",
+    "summary": "The song has tracks or patterns, and nothing of it is heard.",
+    "fixture": "check-silent-song.kmusic"
+  },
+  {
+    "code": "music.unplayable-song",
+    "severity": "error",
+    "summary": "The song is longer, plays more notes or has more effects than can be rendered.",
+    "fixture": "check-unplayable-song.kmusic"
+  },
+  {
+    "code": "music.clipping",
+    "severity": "error",
+    "summary": "The song peaks above 0 dB, where a file cuts it off.",
+    "fixture": "check-clipping.kmusic"
+  },
+  {
+    "code": "music.silent-track",
+    "severity": "warning",
+    "summary": "A track that is not muted plays no note and no recording.",
+    "fixture": "check-silent-track.kmusic"
+  },
+  {
+    "code": "music.note-outside-pattern",
+    "severity": "warning",
+    "summary": "Notes start after the end of their pattern, so they are not heard.",
+    "fixture": "check-note-outside-pattern.kmusic"
+  },
+  {
+    "code": "music.note-overlap",
+    "severity": "warning",
+    "summary": "Notes of one pitch start while another of that pitch still sounds.",
+    "fixture": "check-note-overlap.kmusic"
+  },
+  {
+    "code": "music.note-out-of-range",
+    "severity": "warning",
+    "summary": "Notes play a drum there is not, or a pitch their instrument is not made for.",
+    "fixture": "check-note-out-of-range.kmusic"
+  },
+  {
+    "code": "music.voices-stolen",
+    "severity": "warning",
+    "summary": "More notes sound at once than the track's instrument plays, so some end early.",
+    "fixture": "check-voices-stolen.kmusic"
+  },
+  {
+    "code": "music.tail-cut",
+    "severity": "warning",
+    "summary": "Something still sounds, or a sampler still plays its recording, 30 seconds after the end of the song, where it is cut.",
+    "fixture": "check-tail-cut.kmusic"
+  },
+  {
+    "code": "music.loudness-high",
+    "severity": "warning",
+    "summary": "The whole song is louder than -9 LUFS.",
+    "fixture": "check-loudness-high.kmusic"
+  },
+  {
+    "code": "music.loudness-low",
+    "severity": "warning",
+    "summary": "The whole song is softer than -30 LUFS.",
+    "fixture": "check-loudness-low.kmusic"
+  },
+  {
+    "code": "music.note-off-grid",
+    "severity": "info",
+    "summary": "Notes start a hair beside a grid line, as a triplet written with three decimals does.",
+    "fixture": "check-note-off-grid.kmusic"
+  },
+  {
+    "code": "music.note-out-of-key",
+    "severity": "info",
+    "summary": "Notes are not in the song's scale.",
+    "fixture": "check-note-out-of-key.kmusic"
+  },
+  {
+    "code": "music.unused-pattern",
+    "severity": "info",
+    "summary": "No clip plays a pattern.",
+    "fixture": "check-unused-pattern.kmusic"
+  },
+  {
+    "code": "music.empty-pattern",
+    "severity": "info",
+    "summary": "A clip plays a pattern without notes.",
+    "fixture": "check-empty-pattern.kmusic"
+  },
+  {
+    "code": "music.section-gap",
+    "severity": "info",
+    "summary": "Music between two sections is in neither, so section.move and song.fit leave it where it is.",
+    "fixture": "check-section-gap.kmusic"
+  },
+  {
+    "code": "music.peak-near-limit",
+    "severity": "info",
+    "summary": "The song peaks less than 1 dB below the most a file holds.",
+    "fixture": "check-peak-near-limit.kmusic"
+  },
+  {
+    "code": "music.measure-pending",
+    "severity": "info",
+    "summary": "The song is too long to render for a check, so its sound was not looked at.",
+    "fixture": "check-measure-pending.kmusic"
+  }
+]

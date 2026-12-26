@@ -1,0 +1,17 @@
+format: 1
+id: music.editor.arrange/colors-read
+feature: music.editor.arrange
+intent: >-
+  The color of a track and of a section is read in the form it is written in.
+layer: gate
+dimension: function
+source:
+  kind: synthetic
+  from: "songs built with the kit's own commands"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-music-kit, test: editor, filter: colors_are_read }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-22"

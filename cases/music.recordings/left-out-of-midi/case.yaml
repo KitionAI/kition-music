@@ -1,0 +1,20 @@
+format: 1
+id: music.recordings/left-out-of-midi
+feature: music.recordings
+intent: >-
+  The answer of a MIDI export says which recordings are not in the file; a picture shows them
+  for as long as they sound.
+layer: gate
+dimension: function
+source:
+  kind: synthetic
+  from: "songs built with the kit's own commands"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-music-kit, test: recordings, filter: a_midi_file_says_what_it_leaves_out }
+  - cargo-test: { package: kition-music-picture, test: picture, filter: a_recording_is_drawn_for_as_long_as_it_sounds }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-22"

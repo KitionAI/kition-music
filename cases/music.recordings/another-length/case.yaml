@@ -1,0 +1,18 @@
+format: 1
+id: music.recordings/another-length
+feature: music.recordings
+intent: >-
+  A file that is longer or shorter than its recording says is not the one it names, whichever way
+  it comes: it is told, silent and never decoded further than that.
+layer: gate
+dimension: security
+source:
+  kind: synthetic
+  from: "songs built with the kit's own commands"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-music-kit, test: recordings, filter: a_file_of_another_length_is_not_the_one_a_recording_names }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-22"

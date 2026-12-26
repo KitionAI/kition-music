@@ -1,0 +1,18 @@
+format: 1
+id: music.recordings/missing-unheard
+feature: music.recordings
+intent: >-
+  A missing audio file keeps a song from being measured and exported only while it is heard, and
+  the diagnostic says which of the two it is.
+layer: gate
+dimension: function
+source:
+  kind: synthetic
+  from: "songs built with the kit's own commands"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-music-kit, test: recordings, filter: a_missing_file_nobody_hears_is_told_as_that }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-22"

@@ -1,0 +1,17 @@
+format: 1
+id: music.sound/score-ramp
+feature: music.sound
+intent: >-
+  Notes follow a tempo that rises over four bars, to a sample.
+layer: gate
+dimension: fidelity
+source:
+  kind: synthetic
+  from: "songs and signals made by the test"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-music-model, test: score, filter: a_ramp_is_followed }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-22"

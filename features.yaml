@@ -1,0 +1,273 @@
+format: 1
+kit: music
+updated: "2026-12-23"
+gate_budget_s: 600
+protected: ["conformance/expected/**"]
+features:
+  - id: music.agent.act
+    title: "An agent writes a song in quarter notes, in one run that happens completely or not at all"
+    dimension: [ai]
+    priority: P0
+    status: has
+    paths: ["bindings/headless/**", "agent/guide.md"]
+    cases: [music.agent.act/whole-song, music.agent.act/failed-run, music.agent.act/batch-settled, music.agent.act/measures-and-exports, music.agent.act/batch-most]
+    since: "2026-12-22"
+  - id: music.agent.guide
+    title: "The guide's start is short and every example in it runs as written"
+    dimension: [ai]
+    priority: P0
+    status: has
+    paths: ["agent/guide.md"]
+    cases: [music.agent.guide/start-short, music.agent.guide/examples]
+    since: "2026-12-22"
+  - id: music.agent.one-way
+    title: "An agent has one way to do each thing: what it reads it can write, and a write gives way to another's change"
+    dimension: [ai, collab]
+    priority: P0
+    status: has
+    paths: ["bindings/headless/tests/one_way.rs", "crates/engine/model/src/premises.rs", "crates/engine/model/src/params.rs"]
+    cases: [music.agent.one-way/written-forms, music.agent.one-way/read-equals-write, music.agent.one-way/corpus-basis, music.agent.one-way/saved-unchanged, music.agent.one-way/write-guard, music.agent.one-way/undo-guard, music.agent.one-way/allow-list, music.agent.one-way/closed-commands, music.agent.one-way/moves-give-way, music.agent.one-way/needs-no-more]
+    since: "2026-12-22"
+  - id: music.agent.observe
+    title: "An agent reads the song's structure, a pattern's notes a page at a time, and the sounds there are"
+    dimension: [ai]
+    priority: P0
+    status: has
+    commands: [file.inspect, pattern.get, preset.list]
+    paths: ["crates/engine/model/src/read.rs", "kit.json"]
+    cases: [music.agent.observe/notes-paged, music.agent.observe/sounds-listed, music.agent.observe/times-declared, regressions/issue-sounds-list-cut, regressions/issue-note-pages-too-long]
+    since: "2026-12-22"
+  - id: music.commands
+    title: "Every command says what it does, takes what it declares and refuses the rest"
+    dimension: [function, ai]
+    priority: P0
+    status: has
+    paths: ["crates/engine/model/src/catalogue.rs", "crates/engine/model/src/params.rs"]
+    cases: [music.commands/described, music.commands/schemas, music.commands/exist, music.commands/required-named, music.commands/unknown-refused, music.commands/contract]
+    since: "2026-12-22"
+  - id: music.song
+    title: "A song has a name, key, swing, tempos with ramps and time signatures"
+    dimension: [function]
+    priority: P0
+    status: has
+    commands: [song.set, song.rename, song.setTempo, song.setMeter, file.properties]
+    paths: ["crates/engine/model/src/song.rs"]
+    cases: [music.song/from-nothing, music.song/key-cleared, music.song/meters-kept-on-bars, music.song/properties]
+    since: "2026-12-22"
+  - id: music.sections
+    title: "Sections name whole bars, and move with their music"
+    dimension: [function]
+    priority: P0
+    status: has
+    commands: [section.add, section.set, section.rename, section.move]
+    paths: ["crates/engine/model/src/song.rs", "crates/engine/model/src/timeline.rs"]
+    cases: [music.sections/bar-lines, music.sections/moves-with-music, music.sections/plays-again]
+    since: "2026-12-22"
+  - id: music.fit
+    title: "A song is made as long as a picture by whole phrases and a little tempo"
+    dimension: [function, ai]
+    priority: P0
+    status: has
+    commands: [song.fit]
+    paths: ["crates/engine/model/src/fit.rs"]
+    cases: [music.fit/repeats, music.fit/drops, music.fit/tempo-rest, music.fit/refused-with-lengths, music.fit/only-repeat, music.fit/sounds-the-same, music.fit/next-length-above, music.fit/small-tolerance, music.fit/at-once, music.fit/very-long, music.fit/hundreds, music.fit/longest-song, music.fit/best-of-all, music.fit/most-keys]
+    since: "2026-12-22"
+  - id: music.tracks
+    title: "Tracks play an instrument or gather others in a submix, with volume, pan, mute and solo"
+    dimension: [function]
+    priority: P0
+    status: has
+    commands: [track.add, track.set, track.rename, track.move]
+    paths: ["crates/engine/model/src/tracks.rs"]
+    cases: [music.tracks/no-circle, music.tracks/solo]
+    since: "2026-12-22"
+  - id: music.sounds
+    title: "Instruments, effects and sends are set by name, within their ranges"
+    dimension: [function]
+    priority: P0
+    status: has
+    commands: [instrument.change, instrument.set, effect.apply, effect.set, effect.move, send.add, send.set]
+    paths: ["crates/engine/model/src/sounds.rs", "bindings/wasm/src/instruments.rs", "web/public/instruments/**", "tools/instruments/**"]
+    cases: [music.sounds/instrument, music.sounds/effects, music.sounds/sends, music.sounds/presets, music.sounds/presets-heard, music.sounds/notes-out-of-range, music.sounds/recorded-pitches, music.sounds/recorded-song, music.sounds/recorded-missing, music.sounds/recorded-handed-over, music.sounds/recorded-velocity, music.sounds/recorded-refused, regressions/issue-slow-attack-not-told]
+    since: "2026-12-22"
+  - id: music.automation
+    title: "A value changes over the song along keys that belong to what they change"
+    dimension: [function, ai]
+    priority: P1
+    status: has
+    commands: [automation.set]
+    paths: ["crates/engine/model/src/tracks.rs"]
+    cases: [music.automation/whole, music.automation/new-track, music.automation/by-agent, regressions/issue-mix-automation-twice, regressions/issue-automation-of-an-instrument]
+    since: "2026-12-22"
+  - id: music.notes
+    title: "Patterns hold notes that are added, changed, moved, transposed, quantized and humanized"
+    dimension: [function]
+    priority: P0
+    status: has
+    commands: [pattern.add, pattern.set, pattern.rename, note.add, note.set, note.move, note.quantize, note.humanize]
+    paths: ["crates/engine/model/src/notes.rs", "crates/engine/model/src/play.rs"]
+    cases: [music.notes/all-or-none, music.notes/change-move-snap, music.notes/swing, music.notes/humanized, regressions/issue-quantize-off-the-end, music.notes/most, music.notes/humanized-within]
+    since: "2026-12-22"
+  - id: music.clips
+    title: "Clips play patterns on a track: repeated, cut, moved, split and made unique"
+    dimension: [function]
+    priority: P0
+    status: has
+    commands: [clip.add, clip.set, clip.move, clip.split, clip.makeUnique]
+    paths: ["crates/engine/model/src/clips.rs"]
+    cases: [music.clips/repeat-and-cut, music.clips/no-overlap, music.clips/split, music.clips/unique, music.clips/held-over-a-split, music.clips/ends-with-its-part, music.clips/fade-over-a-split, music.clips/fades-of-parts, music.clips/most, music.clips/counted-first, music.clips/copies-in-a-row]
+    since: "2026-12-22"
+  - id: music.recordings
+    title: "Audio files are played by clips of audio tracks at their own speed, and by samplers at the pitch of notes"
+    dimension: [function, conversion, fidelity, ai, collab]
+    priority: P0
+    status: has
+    commands: [recording.add, recording.rename]
+    paths: ["crates/engine/model/src/recordings.rs", "crates/kdm/kdm-model/src/file.rs", "bindings/wasm/src/recordings.rs", "web/src/recordings/**"]
+    cases: [music.recordings/added-once, music.recordings/clip-to-the-end, music.recordings/split, music.recordings/moved-and-changed, music.recordings/same-moment, music.recordings/tempo-changed, music.recordings/copied, music.recordings/kept-while-played, music.recordings/sampler, music.recordings/sample-for-sample, music.recordings/other-rate, music.recordings/levels-that-join, music.recordings/one-step, music.recordings/carried, music.recordings/missing, music.recordings/damaged, music.recordings/no-sound, music.recordings/repaired, music.recordings/two-people, music.recordings/deleted-while-played, music.recordings/for-the-player, music.recordings/left-out-of-midi, music.recordings/by-agent, music.recordings/by-hand, music.recordings/another-length, music.recordings/decoded-hour, music.recordings/one-shot, music.recordings/oldest-give-way, music.recordings/no-room, music.recordings/largest-files, music.recordings/channels, music.recordings/one-shot-to-its-end, music.recordings/one-shot-cut, music.recordings/impossible-header, music.recordings/too-large-stays, music.recordings/read-again, music.recordings/always-taken, music.recordings/given-back, music.recordings/import-outlasts-edit, music.recordings/length-of-each, music.recordings/wrong-length-silent, music.recordings/missing-unheard]
+    since: "2026-12-22"
+  - id: music.objects
+    title: "Anything with an id is deleted with one command, and sections, tracks, effects, patterns, notes and clips are copied with another"
+    dimension: [function]
+    priority: P0
+    status: has
+    commands: [edit.delete, edit.duplicate]
+    paths: ["crates/engine/model/src/edit.rs"]
+    cases: [music.objects/delete, music.objects/duplicate]
+    since: "2026-12-22"
+  - id: music.history
+    title: "A person and an agent each undo their own steps"
+    dimension: [function, collab]
+    priority: P0
+    status: has
+    commands: [edit.undo, edit.redo]
+    paths: ["bindings/wasm/src/state.rs", "bindings/wasm/src/lib.rs"]
+    cases: [music.history/scopes, music.history/one-command, regressions/issue-agent-step-offered]
+    since: "2026-12-22"
+  - id: music.file
+    title: "A song saves to the same bytes until it changes, and a damaged file is repaired or refused"
+    dimension: [conversion, data-safety]
+    priority: P0
+    status: has
+    paths: ["crates/formats/kmusic/**", "crates/kdm/kdm-model/**"]
+    cases: [music.file/same-bytes, music.file/round-trip, music.file/repaired, music.file/repaired-alike, music.file/damaged, music.file/schema-described, music.file/committed, music.file/conformance, music.file/broken-packing]
+    since: "2026-12-22"
+  - id: music.midi
+    title: "A song goes to and comes from a MIDI file"
+    dimension: [conversion]
+    priority: P0
+    status: has
+    commands: [file.import, file.export]
+    paths: ["crates/engine/model/src/midi.rs", "bindings/wasm/src/files.rs"]
+    cases: [music.midi/round-trip, music.midi/ramp, music.midi/time-kept, music.midi/not-midi]
+    since: "2026-12-22"
+  - id: music.picture
+    title: "The song and a pattern are drawn"
+    dimension: [fidelity, ai]
+    priority: P1
+    status: has
+    commands: [file.render]
+    paths: ["crates/render/picture/**"]
+    cases: [music.picture/arrangement, music.picture/stretch, music.picture/follows, regressions/issue-preview-scale-two]
+    since: "2026-12-22"
+  - id: music.large
+    title: "A song of 50,000 notes opens, changes and saves within its budget"
+    dimension: [performance]
+    priority: P1
+    status: has
+    paths: ["bindings/wasm/tests/large.rs"]
+    cases: [music.large/fifty-thousand, music.large/fit-many, music.large/long-ramp]
+    since: "2026-12-22"
+  - id: music.platform.document-identity
+    title: "A song's file carries its identity, and a fork is another document"
+    dimension: [platform]
+    priority: P0
+    status: has
+    paths: ["bindings/headless/src/**"]
+    cases: [music.platform.document-identity/identity-fork]
+    since: "2026-12-22"
+  - id: music.collab.merge
+    title: "A draft and a copy of a song come together with it"
+    dimension: [collab]
+    priority: P1
+    status: has
+    paths: ["bindings/wasm/src/state.rs"]
+    cases: [music.collab.merge/copy-follows, music.collab.merge/changed-elsewhere]
+    since: "2026-12-22"
+  - id: music.editor.open
+    title: "The editor opens a song, draws it and has the frame every kit has"
+    dimension: [function, platform]
+    priority: P0
+    status: has
+    paths: ["web/src/**"]
+    cases: [music.editor.open/sample, music.editor.open/from-nothing]
+    since: "2026-12-22"
+  - id: music.sound
+    title: "A song is exported as it sounds: a WAV file, or one for each track"
+    dimension: [fidelity, function]
+    priority: P0
+    status: has
+    commands: [file.export]
+    paths: ["crates/engine/model/src/score.rs", "crates/render/sound/**", "bindings/wasm/src/sound.rs", "web/src/exports.ts"]
+    cases: [music.sound/score-times, music.sound/score-ramp, music.sound/score-automation, music.sound/score-clips, music.sound/score-routes, music.sound/score-own-chance, music.sound/score-heard, music.sound/stems, music.sound/wav-music, music.sound/score-in-steps, music.sound/wav, music.sound/stem-files, music.sound/export-in-steps, music.sound/one-file-at-a-time, music.sound/sample-alike, music.sound/page-alike, music.sound/page-alike-webkit, music.sound/stem-too-loud, music.sound/too-long, music.sound/too-much]
+    since: "2026-12-22"
+  - id: music.check
+    title: "What is technically wrong with a song is found in its notes and in its sound"
+    dimension: [ai]
+    priority: P0
+    status: has
+    paths: ["crates/engine/check/**", "agent/checks.json", "conformance/check-*.kmusic"]
+    cases: [music.check/catalogue, music.check/clean, music.check/fixes, music.check/targets, music.check/places, music.check/grid, music.check/drums-have-no-key, music.check/order, music.check/by-agent, music.check/agent-ready, music.check/level-fixed, music.check/long-song, music.check/silence-heard, music.check/pitches-played]
+    since: "2026-12-22"
+  - id: music.measure
+    title: "A song's loudness, peaks and balance are measured, whole, by section and by track"
+    dimension: [ai]
+    priority: P0
+    status: has
+    commands: [song.measure]
+    paths: ["crates/render/sound/src/measure.rs", "crates/render/sound/src/listen.rs"]
+    cases: [music.measure/standards, music.measure/bands, music.measure/sides, music.measure/silence, music.measure/one-rendering, music.measure/voices, music.measure/one-voice, music.measure/in-pieces, music.measure/song, music.measure/stretch, music.measure/by-name]
+    since: "2026-12-22"
+  - id: music.playback
+    title: "A song is played in the editor, from any place in it and while it is edited"
+    dimension: [function]
+    priority: P0
+    status: has
+    paths: ["bindings/player/**", "bindings/wasm/src/play.rs", "web/public/player/**", "web/src/player/**", "web/src/Transport.tsx"]
+    cases: [music.playback/by-hand, music.playback/instruments, music.playback/plan, music.playback/tempos, music.playback/ramp-even]
+    since: "2026-12-22"
+  - id: music.editor.arrange
+    title: "The arrangement is edited by hand: clips, sections, tracks and the loop"
+    dimension: [function]
+    priority: P0
+    status: has
+    commands: [edit.steps]
+    paths: ["web/src/arrange/**", "web/src/tempo/**", "web/src/view/**", "web/src/App.tsx", "bindings/wasm/src/lib.rs"]
+    cases: [music.editor.arrange/by-hand, music.editor.arrange/tempo, music.editor.arrange/one-step, music.editor.arrange/all-or-none, music.editor.arrange/notes-told, music.editor.arrange/colors-read, music.editor.arrange/refused-leaves-nothing, music.editor.arrange/most-steps, music.editor.arrange/over-when-refused, music.editor.arrange/refused-while-shared]
+    since: "2026-12-22"
+  - id: music.editor.notes
+    title: "Notes are drawn and changed in a piano roll, and drums in steps"
+    dimension: [function]
+    priority: P0
+    status: has
+    paths: ["web/src/notes/**"]
+    cases: [music.editor.notes/by-hand]
+    since: "2026-12-22"
+  - id: music.editor.mixer
+    title: "Tracks are mixed, sounds shaped and automation drawn by hand"
+    dimension: [function]
+    priority: P0
+    status: has
+    paths: ["web/src/mixer/**", "web/src/sound/**", "web/src/automation/**"]
+    cases: [music.editor.mixer/by-hand]
+    since: "2026-12-22"
+  - id: music.review.comments
+    title: "A song has comments"
+    dimension: [collab]
+    priority: P1
+    status: missing
+  - id: music.collab.live
+    title: "Two people edit a song at once in the editor"
+    dimension: [collab]
+    priority: P1
+    status: missing

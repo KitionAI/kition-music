@@ -1,0 +1,17 @@
+format: 1
+id: music.objects/delete
+feature: music.objects
+intent: >-
+  Deleting takes what was inside along.
+layer: gate
+dimension: function
+source:
+  kind: synthetic
+  from: "songs built with the kit's own commands"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-music-model, test: commands, filter: deleting_takes_what_was_inside_along }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-22"

@@ -1,0 +1,202 @@
+/* The arrangement: the tracks' heads beside their clips. The heads' rows are as high as ROW in
+   frame.ts, and the band over them as HEAD. */
+.music-arrange {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+
+.music-heads {
+  flex: none;
+  width: 196px;
+  display: flex;
+  flex-direction: column;
+  border-right: 1px solid var(--kit-border);
+}
+
+.music-heads-top {
+  box-sizing: border-box;
+  flex: none;
+  display: flex;
+  align-items: center;
+  padding: 0 6px;
+  border-bottom: 1px solid var(--kit-border);
+}
+
+.music-heads-rows {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.music-head {
+  box-sizing: border-box;
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 8px 0 14px;
+  border-bottom: 1px solid var(--kit-border);
+}
+
+.music-head[data-chosen] {
+  background: var(--kit-primary-soft);
+}
+
+.music-head[data-over] {
+  box-shadow: inset 0 2px 0 var(--kit-primary);
+}
+
+.music-head-edge {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 5px;
+}
+
+.music-head-edge > span {
+  position: absolute;
+  inset: 0;
+  transform: scaleY(0);
+  transform-origin: bottom;
+}
+
+.music-head-names {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.music-head-name {
+  overflow: hidden;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 500;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.music-head-under {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.music-head-buttons {
+  flex: none;
+  display: flex;
+  gap: 4px;
+}
+
+.music-letter {
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 1px solid var(--kit-border);
+  border-radius: var(--kit-radius-control);
+  background: var(--kit-surface);
+  color: var(--kit-text-muted);
+  font: inherit;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.music-letter:hover:not(:disabled) {
+  background: var(--kit-surface-muted);
+}
+
+.music-letter[aria-pressed='true'] {
+  border-color: transparent;
+  background: var(--kit-primary);
+  color: var(--kit-surface);
+}
+
+.music-letter[data-tone='mute'][aria-pressed='true'] {
+  background: var(--kit-danger);
+}
+
+.music-surface {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  outline: none;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.music-surface > canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.music-playhead {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 1px;
+  background: var(--kit-danger);
+  pointer-events: none;
+}
+
+.music-rename {
+  position: absolute;
+  z-index: 1;
+}
+
+.music-rename > * {
+  width: 100%;
+}
+
+.music-swatch {
+  display: inline-block;
+  border-radius: 3px;
+}
+
+.music-menu-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 6px 8px;
+}
+
+/* There for the keyboard and for screen readers, not to be seen. */
+.music-unseen {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  pointer-events: none;
+}
+
+.music-empty {
+  position: absolute;
+  inset: 46px 0 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  background: var(--kit-surface);
+}
+
+.music-empty > p {
+  margin: 0;
+  color: var(--kit-text-muted);
+}
+
+.music-empty-sounds {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}

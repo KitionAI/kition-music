@@ -1,0 +1,18 @@
+format: 1
+id: music.clips/fades-of-parts
+feature: music.clips
+intent: >-
+  The fade of a part that is longer than the part stays or gets shorter, and ends with it when
+  the parts are taken from each other.
+layer: gate
+dimension: function
+source:
+  kind: synthetic
+  from: "songs built with the kit's own commands"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-music-model, test: score, filter: the_parts_of_a_fade_are_changed_by_themselves }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-22"

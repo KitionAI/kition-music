@@ -1,0 +1,26 @@
+format: 1
+id: music.notes/humanized
+feature: music.notes
+intent: >-
+  Notes are varied a little in time and velocity: the same seed does the same, nothing goes
+  further than it may, and notes of one pitch do not run into each other.
+layer: gate
+dimension: function
+source:
+  kind: synthetic
+  from: "songs built with the kit's own commands"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-music-model, test: humanize, filter: the_same_seed_does_the_same }
+  - cargo-test: { package: kition-music-model, test: humanize, filter: a_note_is_varied_by_itself }
+  - cargo-test: { package: kition-music-model, test: humanize, filter: nothing_goes_further_than_it_may }
+  - cargo-test: { package: kition-music-model, test: humanize, filter: notes_of_one_pitch_do_not_run_into_each_other }
+  - cargo-test: { package: kition-music-model, test: humanize, filter: what_it_cannot_do_is_refused }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-22"

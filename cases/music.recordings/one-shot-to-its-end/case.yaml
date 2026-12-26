@@ -1,0 +1,18 @@
+format: 1
+id: music.recordings/one-shot-to-its-end
+feature: music.recordings
+intent: >-
+  An export goes on to the end of a one-shot, also when that is silent for a while after the song
+  is over.
+layer: gate
+dimension: fidelity
+source:
+  kind: synthetic
+  from: "songs built with the kit's own commands"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-music-kit, test: recordings, filter: a_one_shot_is_exported_to_its_end }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-22"

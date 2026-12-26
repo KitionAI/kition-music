@@ -1,0 +1,17 @@
+format: 1
+id: music.song/meters-kept-on-bars
+feature: music.song
+intent: >-
+  Time signatures that would leave a section inside a bar are refused.
+layer: gate
+dimension: function
+source:
+  kind: synthetic
+  from: "songs built with the kit's own commands"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-music-model, test: commands, filter: meters_that_would_leave_a_section_inside_a_bar_are_refused }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-22"

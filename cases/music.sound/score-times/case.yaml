@@ -1,0 +1,18 @@
+format: 1
+id: music.sound/score-times
+feature: music.sound
+intent: >-
+  Notes start and end at the sample their beat sounds at, through a tempo change, at two sample
+  rates.
+layer: gate
+dimension: fidelity
+source:
+  kind: synthetic
+  from: "songs and signals made by the test"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-music-model, test: score, filter: notes_start_and_end_at_their_samples }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-22"

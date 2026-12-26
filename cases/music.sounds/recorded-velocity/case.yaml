@@ -1,0 +1,17 @@
+format: 1
+id: music.sounds/recorded-velocity
+feature: music.sounds
+intent: >-
+  A soft and a hard note play the recording made for each.
+layer: gate
+dimension: fidelity
+source:
+  kind: synthetic
+  from: "songs built with the kit's own commands"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-music-kit, test: instruments, filter: soft_and_hard_notes_play_their_own_recording }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-23"

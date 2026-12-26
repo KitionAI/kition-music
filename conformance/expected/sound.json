@@ -1,0 +1,7 @@
+{
+  "note": "Sample.kmusic (web/public/sample) as a WAV file, by bits of a sample: its size and the FNV-1a digest of 32 bits. A process and a page make the same bytes.",
+  "Sample.kmusic": {
+    "16": { "bytes": 12216208, "fnv1a": "808eb4af" },
+    "24": { "bytes": 18324026, "fnv1a": "5f71a771" }
+  }
+}

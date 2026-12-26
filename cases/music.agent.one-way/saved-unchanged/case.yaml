@@ -1,0 +1,17 @@
+format: 1
+id: music.agent.one-way/saved-unchanged
+feature: music.agent.one-way
+intent: >-
+  A song opened and saved without an edit is the file it was.
+layer: gate
+dimension: data-safety
+source:
+  kind: synthetic
+  from: "songs built with the kit's own commands"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-music, test: one_way, filter: a_song_saved_without_a_change_is_the_same_file }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-22"

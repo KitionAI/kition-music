@@ -1,0 +1,17 @@
+format: 1
+id: music.sound/wav-music
+feature: music.sound
+intent: >-
+  A WAV file of 16, 24 or 32 bits holds the sound, and the song's beats to the tick.
+layer: gate
+dimension: fidelity
+source:
+  kind: synthetic
+  from: "songs and signals made by the test"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-music-sound, test: sound, filter: a_wav_file_carries_the_song }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-22"

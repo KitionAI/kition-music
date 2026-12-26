@@ -1,0 +1,17 @@
+format: 1
+id: music.fit/longest-song
+feature: music.fit
+intent: >-
+  No length is named that is longer than a song can be, in its beats or by the clock.
+layer: gate
+dimension: robustness
+source:
+  kind: synthetic
+  from: "songs built with the kit's own commands"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-music-model, test: fit, filter: no_length_beyond_the_longest_song_is_offered }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-22"

@@ -1,0 +1,18 @@
+format: 1
+id: music.measure/one-voice
+feature: music.measure
+intent: >-
+  A flute, which plays one note at a time, loses none of a phrase whose notes run into one another,
+  and all but one of a chord.
+layer: gate
+dimension: ai
+source:
+  kind: synthetic
+  from: "songs and signals made by the test"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-music-sound, test: sound, filter: a_phrase_of_one_voice_loses_no_note }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-23"

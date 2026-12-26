@@ -1,0 +1,18 @@
+format: 1
+id: music.sounds/recorded-refused
+feature: music.sounds
+intent: >-
+  Recordings for a kind that plays none, damaged ones, and zones that lie outside them are
+  refused.
+layer: gate
+dimension: robustness
+source:
+  kind: synthetic
+  from: "songs built with the kit's own commands"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-music-kit, test: instruments, filter: what_is_no_instrument_or_no_recording_is_refused }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-23"

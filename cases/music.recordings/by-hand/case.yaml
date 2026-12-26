@@ -1,0 +1,26 @@
+format: 1
+id: music.recordings/by-hand
+feature: music.recordings
+intent: >-
+  A person drops an audio file on the arrangement: it gets a track in one step to undo, its clip
+  shows its shape and is heard, the host keeps its bytes and has them again when the song is opened,
+  and a sampler plays it. What is no sound, and a host that keeps nothing, are told.
+layer: gate
+dimension: function
+source:
+  kind: synthetic
+  from: "songs built with the kit's own commands"
+  license: owned
+input: []
+steps:
+  - exec:
+      cmd: [node, web/tests/recordings.mjs, chromium]
+  - exec:
+      cmd: [node, web/tests/recordings.mjs, webkit]
+expected:
+  - { actual: "out:exec", compare: exit, value: 0 }
+  - { actual: "out:exec", compare: exit, value: 0 }
+since: "2026-12-22"
+timeout_s: 60
+requires: [chromium, webkit]
+tags: [browser]

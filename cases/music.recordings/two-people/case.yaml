@@ -1,0 +1,18 @@
+format: 1
+id: music.recordings/two-people
+feature: music.recordings
+intent: >-
+  Two people add the same file at once, and one cuts the clip the other makes softer: the merged song has
+  both changes, and a file only one of them brought is missing there until the host hands it over.
+layer: gate
+dimension: collab
+source:
+  kind: synthetic
+  from: "songs built with the kit's own commands"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-music-kit, test: recordings, filter: two_people_add_and_cut_recordings }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-22"

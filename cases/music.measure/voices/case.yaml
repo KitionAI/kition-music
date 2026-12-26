@@ -1,0 +1,19 @@
+format: 1
+id: music.measure/voices
+feature: music.measure
+intent: >-
+  The most notes an instrument plays at once are counted, and those that ended early because it
+  plays no more.
+layer: gate
+dimension: ai
+source:
+  kind: synthetic
+  from: "songs and signals made by the test"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-music-sound, test: sound, filter: notes_at_once_are_counted }
+  - cargo-test: { package: kition-music-sound, test: sound, filter: a_note_is_counted_where_it_starts }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-22"

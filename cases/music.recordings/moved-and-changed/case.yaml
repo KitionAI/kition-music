@@ -1,0 +1,20 @@
+format: 1
+id: music.recordings/moved-and-changed
+feature: music.recordings
+intent: >-
+  A clip of a recording is moved in time and to another audio track, and is given another
+  recording.
+layer: gate
+dimension: function
+source:
+  kind: synthetic
+  from: "songs built with the kit's own commands"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-music-model, test: recordings, filter: a_recording_starts_where_its_clip_is_moved_to }
+  - cargo-test: { package: kition-music-model, test: recordings, filter: a_clip_is_given_another_recording }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-22"

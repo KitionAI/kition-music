@@ -1,0 +1,390 @@
+/* The mixer's strips. The sound and automation panels have their own sheets. */
+@import '../sound/sound.css';
+@import '../automation/automation.css';
+
+.music-mixer {
+  container: music-mixer / size;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  overflow: auto;
+  background: var(--kit-surface);
+  font-size: var(--kui-font-size-sm);
+}
+
+/* Low: what sound goes through beside the fader. Tall: one under the other, narrower. */
+.music-strip {
+  position: relative;
+  flex: none;
+  box-sizing: border-box;
+  display: grid;
+  grid-template: 'head head' auto 'slots levels' minmax(0, 1fr) 'output levels' auto / 104px 88px;
+  gap: 4px 8px;
+  height: 100%;
+  min-height: 216px;
+  padding: 8px 8px 8px;
+  border-right: 1px solid var(--kit-border);
+  scroll-margin-right: 218px;
+}
+
+@container music-mixer (min-height: 460px) {
+  .music-strip {
+    grid-template: 'head' auto 'slots' minmax(72px, 1fr) 'output' auto 'levels' minmax(220px, 1.4fr) / 104px;
+    scroll-margin-right: 122px;
+  }
+}
+
+.music-strip[data-kind='submix'],
+.music-strip[data-kind='master'] {
+  background: var(--kit-surface-muted);
+}
+
+.music-strip[data-kind='master'] {
+  position: sticky;
+  right: 0;
+  z-index: 1;
+  border-right: 0;
+  border-left: 1px solid var(--kit-border);
+  box-shadow: var(--kit-shadow-card);
+}
+
+.music-strip[data-chosen] {
+  background: color-mix(in srgb, var(--kit-primary-soft) 60%, var(--kit-surface));
+}
+
+.music-strip-edge {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 3px;
+}
+
+.music-strip-head {
+  grid-area: head;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 4px;
+}
+
+.music-strip :is(.music-strip-name, .music-strip-under),
+.music-slot-name {
+  min-width: 0;
+  overflow: hidden;
+  padding: 0;
+  border: 0;
+  border-radius: var(--kui-radius-sm);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.music-strip-name {
+  height: 20px;
+  font-weight: 600;
+}
+
+.music-strip .music-strip-under {
+  grid-column: 1 / -1;
+  height: 16px;
+  color: var(--kit-text-muted);
+  font-size: var(--kui-font-size-xs);
+  cursor: pointer;
+}
+
+.music-strip-under:hover,
+.music-slot-name:hover {
+  color: var(--kit-primary);
+}
+
+.music-strip :is(.music-strip-name, .music-strip-under, .music-slot-name, .music-mute, .music-solo):focus-visible,
+.music-effect-name:focus-visible {
+  outline: 2px solid var(--kit-primary);
+  outline-offset: 1px;
+}
+
+.music-strip-slots {
+  grid-area: slots;
+  min-height: 0;
+  overflow: hidden auto;
+  scrollbar-width: thin;
+}
+
+.music-slots + .music-slots {
+  margin-top: 4px;
+}
+
+.music-slots-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 20px;
+  color: var(--kit-text-muted);
+  font-size: var(--kui-font-size-xs);
+}
+
+.music-slot,
+.music-send {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 20px;
+  margin-bottom: 2px;
+}
+
+.music-slot {
+  padding: 0 4px 0 2px;
+  border-radius: var(--kui-radius-sm);
+  background: color-mix(in srgb, var(--kit-text) 5%, transparent);
+}
+
+.music-slot-name {
+  flex: 1;
+  height: 100%;
+  font-size: var(--kui-font-size-xs);
+  cursor: pointer;
+}
+
+.music-slot[data-off] .music-slot-name {
+  color: var(--kit-text-muted);
+  text-decoration: line-through;
+}
+
+.music-send .kui-number-field {
+  flex: 1;
+}
+
+.music-send .kui-number-field-label {
+  flex: 1 1 0;
+  min-width: 0;
+  display: block;
+  overflow: hidden;
+  padding: 0 0 0 4px;
+  background: none;
+  line-height: 16px;
+  text-overflow: ellipsis;
+}
+
+.music-send .kui-number-field-input {
+  flex: none;
+  width: 32px;
+  padding: 0 4px 0 0;
+}
+
+.music-send[data-pre] .kui-number-field-label {
+  color: var(--kit-primary);
+}
+
+.music-strip-output {
+  grid-area: output;
+}
+
+.music-strip-levels {
+  grid-area: levels;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.music-strip-pan,
+.music-strip-level,
+.music-strip-heard {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.music-strip-pan {
+  height: 16px;
+}
+
+.music-pan {
+  position: relative;
+  flex: 1;
+  height: 100%;
+  margin: 0 5px;
+  cursor: ew-resize;
+  touch-action: none;
+}
+
+.music-pan::before,
+.music-pan-fill {
+  content: '';
+  position: absolute;
+  top: calc(50% - 1px);
+  height: 3px;
+  border-radius: var(--kui-radius-xs);
+}
+
+.music-pan::before {
+  inset-inline: 0;
+  background: var(--kit-border);
+}
+
+.music-pan-fill {
+  background: var(--kit-primary);
+}
+
+.music-pan-knob {
+  position: absolute;
+  top: calc(50% - 4px);
+  width: 9px;
+  height: 9px;
+  margin-left: -4.5px;
+  border: 1px solid var(--kit-text-muted);
+  border-radius: 50%;
+  box-sizing: border-box;
+  background: var(--kit-surface);
+}
+
+.music-pan-text {
+  flex: none;
+  width: 26px;
+  color: var(--kit-text-muted);
+  font-size: var(--kui-font-size-xs);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.music-strip-fader {
+  flex: 1;
+  min-height: 60px;
+  display: grid;
+  grid-template-columns: 24px 26px 1fr;
+  padding: 8px 0;
+}
+
+.music-fader-marks {
+  position: relative;
+}
+
+.music-fader-marks span {
+  position: absolute;
+  right: 0;
+  width: 4px;
+  height: 1px;
+  background: var(--kit-border);
+}
+
+.music-fader-marks span[data-number] {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  width: 24px;
+  padding-right: 6px;
+  box-sizing: border-box;
+  background: linear-gradient(var(--kit-text-muted), var(--kit-text-muted)) right / 4px 1px no-repeat;
+  color: var(--kit-text-muted);
+  font-size: 9px;
+  line-height: 0;
+}
+
+.music-fader {
+  position: relative;
+  cursor: ns-resize;
+  touch-action: none;
+}
+
+.music-fader::before {
+  content: '';
+  position: absolute;
+  inset: -4px auto -4px calc(50% - 1.5px);
+  width: 3px;
+  border-radius: var(--kui-radius-xs);
+  background: var(--kit-border);
+}
+
+.music-fader-cap {
+  position: absolute;
+  left: 3px;
+  right: 3px;
+  height: 14px;
+  margin-bottom: -7px;
+  box-sizing: border-box;
+  border: 1px solid var(--kit-text-muted);
+  border-radius: var(--kui-radius-sm);
+  background: linear-gradient(var(--kit-text), var(--kit-text)) center / 100% 1px no-repeat var(--kit-surface);
+  box-shadow: var(--kit-shadow-card);
+}
+
+.music-fader:focus,
+.music-pan:focus {
+  outline: none;
+}
+
+.music-fader:focus-visible .music-fader-cap,
+.music-pan:focus-visible .music-pan-knob {
+  border-color: var(--kit-primary);
+  box-shadow: 0 0 0 2px var(--kit-primary-soft);
+}
+
+:is(.music-fader, .music-pan)[aria-readonly='true'] {
+  cursor: default;
+}
+
+.music-strip-meter {
+  --kit-meter-bg: var(--kit-border);
+  justify-self: end;
+  width: 18px;
+}
+
+.music-strip-level .kui-number-field-input {
+  text-align: center;
+}
+
+.music-mute,
+.music-solo {
+  flex: 1;
+  height: 20px;
+  padding: 0;
+  border: 1px solid var(--kit-border);
+  border-radius: var(--kui-radius-sm);
+  background: var(--kit-surface);
+  color: var(--kit-text-muted);
+  font: inherit;
+  font-size: var(--kui-font-size-xs);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+:is(.music-mute, .music-solo):hover:not(:disabled) {
+  background: var(--kit-surface-muted);
+}
+
+.music-mute[aria-pressed='true'] {
+  border-color: var(--kit-danger);
+  background: color-mix(in srgb, var(--kit-danger) 16%, var(--kit-surface));
+  color: var(--kit-danger);
+}
+
+/* Left out by another track's solo: outlined, not pressed. */
+.music-mute[data-left-out] {
+  border-style: dashed;
+  border-color: var(--kit-danger);
+}
+
+.music-solo[aria-pressed='true'] {
+  border-color: var(--kit-primary);
+  background: var(--kit-primary);
+  color: var(--kit-primary-text);
+}
+
+:is(.music-mute, .music-solo):disabled {
+  cursor: default;
+}
+
+.music-strip[data-silent] :is(.music-strip-name, .music-strip-under, .music-strip-meter, .music-fader-cap) {
+  opacity: 0.5;
+}
+
+.music-mixer-add {
+  flex: 1 0 auto;
+  display: flex;
+  align-items: flex-start;
+  min-width: 96px;
+  padding: 8px;
+}

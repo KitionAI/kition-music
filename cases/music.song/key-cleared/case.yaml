@@ -1,0 +1,17 @@
+format: 1
+id: music.song/key-cleared
+feature: music.song
+intent: >-
+  The key can be taken away again.
+layer: gate
+dimension: function
+source:
+  kind: synthetic
+  from: "songs built with the kit's own commands"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-music-model, test: commands, filter: the_key_can_be_taken_away }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-22"

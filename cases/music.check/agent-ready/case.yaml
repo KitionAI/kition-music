@@ -1,0 +1,17 @@
+format: 1
+id: music.check/agent-ready
+feature: music.check
+intent: >-
+  The kit passes the phases every agent-ready kit passes.
+layer: gate
+dimension: ai
+source:
+  kind: synthetic
+  from: "songs built with the kit's own commands"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-music, test: agent_ready }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-22"

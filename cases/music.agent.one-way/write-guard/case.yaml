@@ -1,0 +1,19 @@
+format: 1
+id: music.agent.one-way/write-guard
+feature: music.agent.one-way
+intent: >-
+  A write with a `basis`, in every form a command has, is refused as a conflict that names the
+  object when another changed what it read, and the file stays; a change elsewhere in the song
+  lets it through and both are kept.
+layer: gate
+dimension: collab
+source:
+  kind: synthetic
+  from: "songs built with the kit's own commands"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-music, test: one_way, filter: a_write_with_a_basis_gives_way_to_what_another_changed }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-22"

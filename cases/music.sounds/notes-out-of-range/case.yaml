@@ -1,0 +1,17 @@
+format: 1
+id: music.sounds/notes-out-of-range
+feature: music.sounds
+intent: >-
+  Changing an instrument tells how many of the track's notes the new one is not made for.
+layer: gate
+dimension: function
+source:
+  kind: synthetic
+  from: "songs built with the kit's own commands"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-music-model, test: commands, filter: notes_an_instrument_has_not_are_counted_when_it_comes }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-22"

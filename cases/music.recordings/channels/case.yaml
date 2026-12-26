@@ -1,0 +1,18 @@
+format: 1
+id: music.recordings/channels
+feature: music.recordings
+intent: >-
+  Of a file with 3 to 8 channels every one but the low one is heard: those in front on their sides,
+  the others softer on theirs or on both. With 4 the last two are the ones behind.
+layer: gate
+dimension: fidelity
+source:
+  kind: synthetic
+  from: "songs built with the kit's own commands"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-music-kit, test: recordings, filter: every_channel_of_a_file_is_heard }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-22"

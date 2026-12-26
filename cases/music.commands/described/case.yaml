@@ -1,0 +1,17 @@
+format: 1
+id: music.commands/described
+feature: music.commands
+intent: >-
+  Every command and parameter has a description, since that is all an agent has to go by.
+layer: gate
+dimension: function
+source:
+  kind: synthetic
+  from: "songs built with the kit's own commands"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-music-model, test: catalogue, filter: every_command_says_what_it_does }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-22"

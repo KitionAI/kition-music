@@ -1,0 +1,18 @@
+format: 1
+id: music.file/conformance
+feature: music.file
+intent: >-
+  The conformance song looks as its expected picture, pixel for pixel, and takes the conformance
+  edit.
+layer: gate
+dimension: conversion
+source:
+  kind: synthetic
+  from: "songs built with the kit's own commands"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-music-kit, test: committed, filter: the_conformance }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-22"

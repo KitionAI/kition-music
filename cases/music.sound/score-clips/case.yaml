@@ -1,0 +1,17 @@
+format: 1
+id: music.sound/score-clips
+feature: music.sound
+intent: >-
+  A clip's gain and fades move its sound, without a jump between clips.
+layer: gate
+dimension: fidelity
+source:
+  kind: synthetic
+  from: "songs and signals made by the test"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-music-model, test: score, filter: a_clips_level_and_fades_are_its_sounds }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-22"

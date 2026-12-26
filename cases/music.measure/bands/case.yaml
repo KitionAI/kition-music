@@ -1,0 +1,17 @@
+format: 1
+id: music.measure/bands
+feature: music.measure
+intent: >-
+  Tones in three bands are told in their parts of the energy.
+layer: gate
+dimension: ai
+source:
+  kind: synthetic
+  from: "songs and signals made by the test"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-music-sound, test: sound, filter: balance_is_told_in_parts }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-22"

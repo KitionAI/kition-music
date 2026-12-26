@@ -1,0 +1,18 @@
+format: 1
+id: music.automation/by-agent
+feature: music.automation
+intent: >-
+  An agent moves the sound of a track: in the run after the one that adds it, by the id that was
+  answered, and in the same run, by the name of the step that chooses the sound.
+layer: gate
+dimension: ai
+source:
+  kind: synthetic
+  from: "songs built with the kit's own commands"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-music, test: agent, filter: an_agent_moves_the_sound_of_a_track }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-23"

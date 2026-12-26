@@ -1,0 +1,17 @@
+format: 1
+id: music.fit/small-tolerance
+feature: music.fit
+intent: >-
+  A tolerance is held as it is given, also a very small one; the refusal says which would do.
+layer: gate
+dimension: function
+source:
+  kind: synthetic
+  from: "songs built with the kit's own commands"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-music-model, test: fit, filter: a_small_tolerance_is_held }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-22"

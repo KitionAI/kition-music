@@ -1,0 +1,17 @@
+format: 1
+id: music.large/fifty-thousand
+feature: music.large
+intent: >-
+  Opening, adding 2,000 notes, undoing, drawing and saving stay within their times.
+layer: gate
+dimension: performance
+source:
+  kind: synthetic
+  from: "songs built with the kit's own commands"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-music-kit, test: large, filter: a_song_of_fifty_thousand_notes_is_quick }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-22"

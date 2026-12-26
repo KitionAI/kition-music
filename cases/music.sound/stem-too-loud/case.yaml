@@ -1,0 +1,18 @@
+format: 1
+id: music.sound/stem-too-loud
+feature: music.sound
+intent: >-
+  A stem louder than a file of whole numbers holds is refused with the bits that hold it, instead of
+  written with its peaks cut off; stems of 32 bits keep them.
+layer: gate
+dimension: fidelity
+source:
+  kind: synthetic
+  from: "songs built with the kit's own commands"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-music-kit, test: sound, filter: a_stem_too_loud_for_its_file_is_refused }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-22"

@@ -1,0 +1,17 @@
+format: 1
+id: music.measure/sides
+feature: music.measure
+intent: >-
+  Mono, opposite, one-sided and unrelated sides are told apart.
+layer: gate
+dimension: ai
+source:
+  kind: synthetic
+  from: "songs and signals made by the test"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-music-sound, test: sound, filter: left_and_right_are_compared }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-22"

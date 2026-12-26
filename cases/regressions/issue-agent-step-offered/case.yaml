@@ -1,0 +1,18 @@
+format: 1
+id: regressions/issue-agent-step-offered
+feature: music.history
+intent: >-
+  The editor offers the person Undo and Redo for their own steps only. After an agent alone had
+  changed the song, `canUndo` was true and Undo took nothing back.
+layer: gate
+dimension: collab
+source:
+  kind: synthetic
+  from: "songs built with the kit's own commands"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-music-kit, test: contract, filter: only_their_own_steps_are_offered_to_the_person }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-23"

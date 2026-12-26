@@ -1,0 +1,17 @@
+format: 1
+id: music.picture/stretch
+feature: music.picture
+intent: >-
+  A section or a track can be drawn alone.
+layer: gate
+dimension: fidelity
+source:
+  kind: synthetic
+  from: "songs built with the kit's own commands"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-music-picture, test: picture, filter: a_view_shows_its_stretch_and_its_track }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-22"

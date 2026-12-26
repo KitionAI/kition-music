@@ -1,0 +1,17 @@
+format: 1
+id: regressions/issue-note-pages-too-long
+feature: music.agent.observe
+intent: >-
+  A page of `pattern.get` holds no more notes than an agent is given of one answer, so following
+  `nextOffset` reads each note once. A page of 200 notes was cut to 85 on the way to the agent while its
+  `nextOffset` went on from the 200th, so 115 were skipped without a word.
+layer: gate
+dimension: ai
+source: { kind: issue, from: "an app that reads and writes files with the agent tools", license: owned }
+input: []
+steps:
+  - cargo-test: { package: kition-music-kit, test: note_pages, filter: following_next_offset_reads_every_note_once }
+expected:
+  - { actual: out:cargo-test, compare: exit, value: 0 }
+since: "2026-12-24"
+timeout_s: 900

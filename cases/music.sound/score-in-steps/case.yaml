@@ -1,0 +1,18 @@
+format: 1
+id: music.sound/score-in-steps
+feature: music.sound
+intent: >-
+  A song rendered a little at a time is, sample for sample, the song rendered at once; how far it
+  is rises to the end.
+layer: gate
+dimension: fidelity
+source:
+  kind: synthetic
+  from: "songs and signals made by the test"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-music-sound, test: sound, filter: a_score_is_rendered_a_little_at_a_time }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-22"

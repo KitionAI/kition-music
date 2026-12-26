@@ -1,0 +1,19 @@
+format: 1
+id: music.recordings/deleted-while-played
+feature: music.recordings
+intent: >-
+  One person deletes a recording while another puts it on a track and into a sampler: whoever merges, the
+  clip and the sampler stay, are silent and are named by the check, and undoing the deletion brings the
+  sound back.
+layer: gate
+dimension: collab
+source:
+  kind: synthetic
+  from: "songs built with the kit's own commands"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-music-kit, test: recordings, filter: a_recording_is_deleted_while_another_person_plays_it }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-22"

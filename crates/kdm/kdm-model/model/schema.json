@@ -1,0 +1,153 @@
+{
+  "kdm": 1,
+  "kit": "kit.music",
+  "schemaVersion": 1,
+  "root": "Song",
+  "units": {
+    "dB": { "description": "Decibels: a level or gain relative to full scale (0 dB is unchanged)." },
+    "Hz": { "description": "Cycles a second, or samples a second." },
+    "semitone": { "description": "A half step: the distance between two neighbouring keys of a piano." }
+  },
+  "types": {
+    "Song": {
+      "batchOps": { "*": { "direct": true } },
+      "label": "name",
+      "fields": {
+        "name": { "kind": "string", "description": "What the song is called." },
+        "tonic": { "kind": "enum", "values": ["c", "cSharp", "dFlat", "d", "dSharp", "eFlat", "e", "f", "fSharp", "gFlat", "g", "gSharp", "aFlat", "a", "aSharp", "bFlat", "b"], "optional": true, "description": "The note the music rests on. It changes no sound: the editor and the checks read it." },
+        "scale": { "kind": "enum", "values": ["major", "minor", "harmonicMinor", "melodicMinor", "dorian", "phrygian", "lydian", "mixolydian", "locrian", "majorPentatonic", "minorPentatonic", "blues"], "optional": true, "description": "The scale from `tonic` up. It changes no sound." },
+        "swing": { "kind": "number", "unit": "ratio", "minimum": 0, "maximum": 1, "description": "How late every second note of `swingGrid` is played: 0 straight, 1 on the last note of a triplet. The stored notes do not move." },
+        "swingGrid": { "kind": "enum", "values": ["eighth", "sixteenth"], "description": "The notes `swing` moves." },
+        "sampleRate": { "kind": "integer", "unit": "Hz", "minimum": 44100, "maximum": 48000, "description": "The sample rate the song is rendered at: 44100 or 48000." },
+        "map": { "kind": "json", "type": "kdm.MusicMap", "description": "The tempos and the meters. Its `sections` are left out here: the song has `Section` objects." },
+        "sections": { "kind": "list", "of": "Section", "description": "The parts of the song in time, not overlapping, on bar lines." },
+        "tracks": { "kind": "list", "of": "Track", "description": "The tracks from top to bottom; the one of kind `master` is last." },
+        "patterns": { "kind": "list", "of": "Pattern", "description": "The patterns the clips play." },
+        "recordings": { "kind": "list", "of": "Recording", "description": "The recordings that clips and samplers play." }
+      }
+    },
+    "Section": {
+      "batchOps": { "*": { "direct": true } },
+      "label": "name",
+      "fields": {
+        "name": { "kind": "string", "description": "An intro, a verse." },
+        "start": { "kind": "integer", "unit": "beat", "minimum": 0, "maximum": 660602880, "description": "Where it starts, on a bar line." },
+        "duration": { "kind": "integer", "unit": "beat", "minimum": 1, "maximum": 660602880, "description": "Whole bars." },
+        "color": { "kind": "json", "type": "kdm.Color", "optional": true, "description": "The color it is shown in." },
+        "fit": { "kind": "enum", "values": ["fixed", "repeat"], "description": "What `song.fit` may do: leave it as it is, or add and drop phrases." },
+        "phrase": { "kind": "integer", "unit": "beat", "minimum": 1, "maximum": 660602880, "optional": true, "description": "The whole bars `song.fit` adds or drops at a time; left out, the section itself." }
+      },
+      "toolId": { "field": "$id", "prefix": "section:" }
+    },
+    "Track": {
+      "batchOps": { "*": { "direct": true } },
+      "label": "name",
+      "fields": {
+        "name": { "kind": "string", "description": "What the track is called." },
+        "kind": { "kind": "enum", "values": ["instrument", "audio", "submix", "master"], "readOnly": true, "description": "An instrument with its notes, recordings, a strip other tracks play into, or the one strip everything ends in." },
+        "color": { "kind": "json", "type": "kdm.Color", "optional": true, "description": "The color it is shown in." },
+        "volume": { "kind": "number", "unit": "dB", "minimum": -96, "maximum": 15, "description": "The fader. -96 is silence." },
+        "pan": { "kind": "number", "unit": "ratio", "minimum": -1, "maximum": 1, "description": "-1 (left) to 1 (right)." },
+        "muted": { "kind": "boolean", "optional": true, "description": "It is not heard." },
+        "solo": { "kind": "boolean", "optional": true, "description": "While any track has it, only those are heard." },
+        "instrument": { "kind": "ref", "of": "Instrument", "optional": true, "owns": true, "description": "What plays the notes: a track of kind `instrument` has one, no other has." },
+        "effects": { "kind": "list", "of": "Effect", "description": "The effects in the order the sound passes them, before the fader." },
+        "sends": { "kind": "list", "of": "Send", "description": "Copies of the sound for submixes." },
+        "clips": { "kind": "list", "of": "Clip", "description": "What the track plays and when, not overlapping: patterns on a track of kind `instrument`, recordings on one of kind `audio`." },
+        "output": { "kind": "ref", "of": "Track", "optional": true, "description": "The submix it plays into; left out, the master." },
+        "automations": { "kind": "list", "of": "Automation", "description": "Changes over time of `volume` and `pan`." }
+      },
+      "toolId": { "field": "$id", "prefix": "track:" }
+    },
+    "Instrument": {
+      "batchOps": { "*": { "direct": true } },
+      "fields": {
+        "kind": { "kind": "string", "description": "The instrument, a word `preset.list` answers." },
+        "preset": { "kind": "string", "optional": true, "description": "The preset the parameters came from: a note for people, it changes no sound." },
+        "recording": { "kind": "ref", "of": "Recording", "optional": true, "description": "What a `sampler` plays at the pitch of each note; no other instrument has one." },
+        "params": { "kind": "map", "entries": { "*": { "kind": "number", "description": "The value, in the unit the parameter has in `preset.list`." } }, "description": "The parameters that differ from the instrument's own values, by name." },
+        "automations": { "kind": "list", "of": "Automation", "description": "Changes over time of its parameters." }
+      },
+      "toolId": { "field": "$id", "prefix": "instrument:" }
+    },
+    "Effect": {
+      "batchOps": { "*": { "direct": true } },
+      "fields": {
+        "kind": { "kind": "string", "readOnly": true, "description": "The effect, a word `preset.list` answers." },
+        "enabled": { "kind": "boolean", "description": "False: the sound passes unchanged." },
+        "mix": { "kind": "number", "unit": "ratio", "minimum": 0, "maximum": 1, "description": "How much of the changed sound is heard: 1 only it, 0 none of it." },
+        "params": { "kind": "map", "entries": { "*": { "kind": "number", "description": "The value, in the unit the parameter has in `preset.list`." } }, "description": "The parameters that differ from the effect's own values, by name." },
+        "automations": { "kind": "list", "of": "Automation", "description": "Changes over time of its parameters and of `mix`." }
+      },
+      "toolId": { "field": "$id", "prefix": "effect:" }
+    },
+    "Send": {
+      "batchOps": { "*": { "direct": true } },
+      "fields": {
+        "submix": { "kind": "ref", "of": "Track", "description": "The track of kind `submix` it goes to." },
+        "level": { "kind": "number", "unit": "dB", "minimum": -96, "maximum": 15, "description": "How loud the copy is." },
+        "preFader": { "kind": "boolean", "optional": true, "description": "The copy is taken before the fader and the pan." },
+        "automations": { "kind": "list", "of": "Automation", "description": "Changes over time of `level`." }
+      },
+      "toolId": { "field": "$id", "prefix": "send:" }
+    },
+    "Pattern": {
+      "batchOps": { "*": { "direct": true } },
+      "label": "name",
+      "fields": {
+        "name": { "kind": "string", "description": "What the pattern is called." },
+        "duration": { "kind": "integer", "unit": "beat", "minimum": 1, "maximum": 660602880, "description": "How long it is before it repeats." },
+        "swing": { "kind": "number", "unit": "ratio", "minimum": 0, "maximum": 1, "optional": true, "description": "In place of the song's `swing`." },
+        "notes": { "kind": "list", "of": "Note", "description": "Its notes, in no particular order." }
+      },
+      "toolId": { "field": "$id", "prefix": "pattern:" }
+    },
+    "Note": {
+      "batchOps": { "*": { "direct": true } },
+      "fields": {
+        "start": { "kind": "integer", "unit": "beat", "minimum": 0, "maximum": 660602880, "description": "Where it starts, from the start of its pattern." },
+        "duration": { "kind": "integer", "unit": "beat", "minimum": 1, "maximum": 660602880, "description": "How long it is held." },
+        "pitch": { "kind": "integer", "unit": "semitone", "minimum": 0, "maximum": 127, "description": "60 is middle C, 69 the A at 440 Hz. For drums each pitch is a drum." },
+        "velocity": { "kind": "number", "unit": "ratio", "minimum": 0, "maximum": 1, "description": "How hard it is played, above 0." },
+        "muted": { "kind": "boolean", "optional": true, "description": "It is not played." }
+      },
+      "toolId": { "field": "$id", "prefix": "note:" }
+    },
+    "Recording": {
+      "batchOps": { "*": { "direct": true } },
+      "label": "name",
+      "fields": {
+        "name": { "kind": "string", "description": "What the recording is called." },
+        "asset": { "kind": "blob", "readOnly": true, "description": "The audio file it is, by the SHA-256 of its bytes. The song does not hold the bytes: the host keeps them, or the file carries them beside the song." },
+        "duration": { "kind": "integer", "unit": "tick", "minimum": 1, "maximum": 457228800000000, "readOnly": true, "description": "How long the file sounds, at most 30 minutes. It is read from the file once, when it is added." }
+      },
+      "toolId": { "field": "$id", "prefix": "recording:" }
+    },
+    "Clip": {
+      "batchOps": { "*": { "direct": true } },
+      "fields": {
+        "start": { "kind": "integer", "unit": "beat", "minimum": 0, "maximum": 660602880, "description": "Where it starts in the song." },
+        "duration": { "kind": "integer", "unit": "beat", "minimum": 1, "maximum": 660602880, "description": "How long it plays; longer than its pattern, the pattern repeats, and longer than its recording, there is silence after it." },
+        "pattern": { "kind": "ref", "of": "Pattern", "optional": true, "description": "What it plays on a track of kind `instrument`. Clips that share a pattern change together." },
+        "recording": { "kind": "ref", "of": "Recording", "optional": true, "description": "What it plays on a track of kind `audio`, at the recording's own speed whatever the tempo is." },
+        "sourceIn": { "kind": "integer", "unit": "beat", "minimum": 0, "maximum": 660602880, "description": "How far into the pattern it starts. The recording starts to sound this long before the clip does." },
+        "gain": { "kind": "number", "unit": "dB", "minimum": -96, "maximum": 15, "optional": true, "description": "Louder or softer than the notes or the recording are." },
+        "fadeIn": { "kind": "integer", "unit": "beat", "minimum": 0, "maximum": 660602880, "description": "How long it takes to reach its full level. When that is longer than the clip, it goes on in the clip that continues it, as the second part of a split one does.", "optional": true },
+        "fadeOut": { "kind": "integer", "unit": "beat", "minimum": 0, "maximum": 660602880, "description": "How long it takes to fall silent at its end. When that is longer than the clip, it begins in the clip that this one continues.", "optional": true },
+        "muted": { "kind": "boolean", "optional": true, "description": "It is not played." }
+      },
+      "toolId": { "field": "$id", "prefix": "clip:" }
+    },
+    "Automation": {
+      "batchOps": { "*": { "direct": true } },
+      "fields": {
+        "param": { "kind": "string", "readOnly": true, "description": "What changes: a field or a parameter of the object that has the automation." },
+        "keys": { "kind": "json", "items": { "type": "AutomationKey" }, "description": "The keys, written and read whole, in increasing time. Before the first and after the last the value holds." }
+      },
+      "toolId": { "field": "$id", "prefix": "automation:" }
+    }
+  },
+  "definitions": {
+    "AutomationKey": { "members": { "time": { "type": "kdm.Beat", "description": "Where the key is, from the start of the song." }, "value": { "kind": "number", "description": "The value there, in the unit of what changes." }, "easing": { "type": "kdm.Easing", "optional": true, "description": "How the value moves to the next key; left out, in a straight line." } } }
+  }
+}

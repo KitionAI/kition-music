@@ -1,0 +1,18 @@
+format: 1
+id: regressions/issue-quantize-off-the-end
+feature: music.notes
+intent: >-
+  A late note that is quantized goes to the last line of its pattern. It went onto the pattern's
+  end, where a note is kept but not heard.
+layer: gate
+dimension: function
+source:
+  kind: synthetic
+  from: "songs built with the kit's own commands"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-music-model, test: commands, filter: a_snapped_note_stays_in_its_pattern }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-22"

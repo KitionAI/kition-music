@@ -1,0 +1,17 @@
+format: 1
+id: music.picture/follows
+feature: music.picture
+intent: >-
+  The picture is the song's as it is now.
+layer: gate
+dimension: fidelity
+source:
+  kind: synthetic
+  from: "songs built with the kit's own commands"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-music-kit, test: files, filter: the_picture_follows_the_song }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-22"

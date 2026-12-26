@@ -1,0 +1,17 @@
+format: 1
+id: music.agent.observe/notes-paged
+feature: music.agent.observe
+intent: >-
+  A pattern's notes are read a page at a time, so a long pattern does not fill an answer.
+layer: gate
+dimension: ai
+source:
+  kind: synthetic
+  from: "songs built with the kit's own commands"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-music-model, test: commands, filter: a_pattern_is_read_a_page_at_a_time }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-22"

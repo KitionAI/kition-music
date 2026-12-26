@@ -1,0 +1,18 @@
+format: 1
+id: music.recordings/oldest-give-way
+feature: music.recordings
+intent: >-
+  Files of deleted recordings make room, the oldest first, when a host has them; one that only
+  the engine has stays, and its undo is heard at once.
+layer: gate
+dimension: data-safety
+source:
+  kind: synthetic
+  from: "songs built with the kit's own commands"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-music-kit, filter: files_nothing_names_give_way_from_the_oldest_on }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-22"

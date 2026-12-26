@@ -1,0 +1,17 @@
+format: 1
+id: music.fit/hundreds
+feature: music.fit
+intent: >-
+  A song of five hundred sections of many lengths is fitted in the time a person waits for it.
+layer: gate
+dimension: robustness
+source:
+  kind: synthetic
+  from: "songs built with the kit's own commands"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-music-model, test: fit, filter: a_song_of_hundreds_of_sections_is_fitted_soon }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-22"

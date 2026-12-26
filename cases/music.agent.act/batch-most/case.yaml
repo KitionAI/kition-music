@@ -1,0 +1,18 @@
+format: 1
+id: music.agent.act/batch-most
+feature: music.agent.act
+intent: >-
+  An object-model batch adds no notes and clips beyond the most a song has. One that deletes, or
+  adds none, passes in a song that has more.
+layer: gate
+dimension: ai
+source:
+  kind: synthetic
+  from: "songs built with the kit's own commands"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-music-kit, test: contract, filter: a_batch_adds_no_more_notes_and_clips_than_there_may_be }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-22"

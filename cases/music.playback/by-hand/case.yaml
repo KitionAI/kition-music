@@ -1,0 +1,26 @@
+format: 1
+id: music.playback/by-hand
+feature: music.playback
+intent: >-
+  The sample song is heard in Chromium and WebKit: the tracks' levels move, it goes on at the pace
+  of the clock, takes an edit while it plays, repeats a loop and stops, and a letter key plays the
+  chosen track.
+layer: gate
+dimension: function
+source:
+  kind: synthetic
+  from: "songs built with the kit's own commands"
+  license: owned
+input: []
+steps:
+  - exec:
+      cmd: [node, web/tests/play.mjs, chromium]
+  - exec:
+      cmd: [node, web/tests/play.mjs, webkit]
+expected:
+  - { actual: "out:exec", compare: exit, value: 0 }
+  - { actual: "out:exec", compare: exit, value: 0 }
+since: "2026-12-22"
+timeout_s: 60
+requires: [chromium, webkit]
+tags: [browser]

@@ -1,0 +1,11 @@
+{
+  "steps": [
+    {
+      "command": "note.add",
+      "params": {
+        "pattern": "pattern:4rCoEO4h7F2XrBwyxon4nV",
+        "notes": [{ "start": 0, "duration": 2, "pitch": 48, "velocity": 0.7 }]
+      }
+    }
+  ]
+}

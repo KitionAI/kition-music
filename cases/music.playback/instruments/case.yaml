@@ -1,0 +1,26 @@
+format: 1
+id: music.playback/instruments
+feature: music.playback
+intent: >-
+  The page fetches the recordings of the instruments its song plays, and only those, and they are
+  heard in the song and from a letter key, in Chromium and WebKit. When they cannot be fetched it
+  says so once and asks again; an export waits for them.
+layer: gate
+dimension: function
+source:
+  kind: synthetic
+  from: "songs built with the kit's own commands"
+  license: owned
+input: []
+steps:
+  - exec:
+      cmd: [node, web/tests/instruments.mjs, chromium]
+  - exec:
+      cmd: [node, web/tests/instruments.mjs, webkit]
+expected:
+  - { actual: "out:exec", compare: exit, value: 0 }
+  - { actual: "out:exec", compare: exit, value: 0 }
+since: "2026-12-23"
+timeout_s: 60
+requires: [chromium, webkit]
+tags: [browser]

@@ -1,0 +1,17 @@
+format: 1
+id: music.automation/whole
+feature: music.automation
+intent: >-
+  An automation is written whole, and an empty one takes it away.
+layer: gate
+dimension: function
+source:
+  kind: synthetic
+  from: "songs built with the kit's own commands"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-music-model, test: commands, filter: an_automation_is_written_whole_and_an_empty_one_goes }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-22"

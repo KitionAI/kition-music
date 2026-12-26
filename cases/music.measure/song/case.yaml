@@ -1,0 +1,18 @@
+format: 1
+id: music.measure/song
+feature: music.measure
+intent: >-
+  `song.measure` answers the numbers of the whole song, of each section and of each track, and
+  changes nothing.
+layer: gate
+dimension: ai
+source:
+  kind: synthetic
+  from: "songs built with the kit's own commands"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-music-kit, test: sound, filter: a_song_is_measured_whole_and_in_parts }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-22"

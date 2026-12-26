@@ -1,0 +1,19 @@
+[package]
+name = "kition-music-check"
+description = "The Music kit's check (music_check): what is missing, silent, or probably not meant in a song."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+kition-kit = { workspace = true }
+kition-media-music = { workspace = true }
+kition-music-kdm = { workspace = true }
+kition-music-model = { workspace = true }
+kition-music-sound = { workspace = true }
+serde_json = { workspace = true }

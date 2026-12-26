@@ -1,0 +1,17 @@
+format: 1
+id: music.sound/score-heard
+feature: music.sound
+intent: >-
+  From the song's numbers to the samples of the master: the right moments, the right level.
+layer: gate
+dimension: fidelity
+source:
+  kind: synthetic
+  from: "songs and signals made by the test"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-music-model, test: score, filter: a_song_is_heard_where_and_as_loud_as_it_says }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-22"

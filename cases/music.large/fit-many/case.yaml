@@ -1,0 +1,17 @@
+format: 1
+id: music.large/fit-many
+feature: music.large
+intent: >-
+  A song of many sections is fitted quickly.
+layer: gate
+dimension: performance
+source:
+  kind: synthetic
+  from: "songs built with the kit's own commands"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-music-model, test: fit, filter: a_song_of_many_sections_is_fitted_quickly }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-22"

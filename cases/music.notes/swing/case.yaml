@@ -1,0 +1,17 @@
+format: 1
+id: music.notes/swing
+feature: music.notes
+intent: >-
+  Swing delays every second note of its grid, in what is played and not in the notes.
+layer: gate
+dimension: function
+source:
+  kind: synthetic
+  from: "songs built with the kit's own commands"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-music-model, test: play, filter: swing_delays_every_second_note_of_its_grid }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-22"

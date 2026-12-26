@@ -1,0 +1,110 @@
+/* The Music editor's own layout. Colours, radii and font sizes come only from the host's theme
+   tokens (--kit-*) and Tessera's scales. Each part has its own sheet beside it. */
+@import './arrange/arrange.css';
+@import './notes/notes.css';
+@import './mixer/mixer.css';
+
+.music-facts {
+  display: inline-flex;
+  gap: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.music-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--kit-surface);
+  color: var(--kit-text);
+}
+
+.music-transport {
+  flex: none;
+  gap: 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.music-transport-gap {
+  flex: none;
+  width: 12px;
+}
+
+/* As wide as two tempos with an arrow between them. */
+.music-tempo {
+  flex: none;
+  width: 168px;
+}
+
+.music-tempo .kui-number-field {
+  width: 100%;
+}
+
+.music-transport-rest {
+  flex: 1;
+}
+
+.music-place {
+  flex: none;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 124px;
+  padding: 0 8px;
+  font-variant-numeric: tabular-nums;
+}
+
+.music-place-bars {
+  min-width: 44px;
+  font-weight: 600;
+}
+
+.music-place-seconds,
+.music-octave {
+  color: var(--kit-text-muted);
+  white-space: nowrap;
+}
+
+.music-failure {
+  color: var(--kit-danger);
+  white-space: nowrap;
+}
+
+.music-lower {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-top: 1px solid var(--kit-border);
+}
+
+.music-lower-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--kit-border);
+}
+
+.music-lower-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  overflow: hidden;
+}
+
+.music-splitter {
+  flex: none;
+  height: 6px;
+  margin-top: -3px;
+  cursor: row-resize;
+  touch-action: none;
+}
+
+.music-splitter:hover,
+.music-splitter:focus-visible {
+  background: var(--kit-primary-soft);
+  outline: none;
+}

@@ -1,0 +1,17 @@
+format: 1
+id: music.platform.document-identity/identity-fork
+feature: music.platform.document-identity
+intent: >-
+  The process tells a file's identity, and a fork has the same music under another one.
+layer: gate
+dimension: platform
+source:
+  kind: synthetic
+  from: "songs built with the kit's own commands"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-music, test: agent, filter: a_song_tells_its_identity_and_forks_into_another }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-22"

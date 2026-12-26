@@ -1,0 +1,17 @@
+format: 1
+id: music.midi/time-kept
+feature: music.midi
+intent: >-
+  A MIDI file brought into a song with music keeps the song's tempos.
+layer: gate
+dimension: conversion
+source:
+  kind: synthetic
+  from: "songs built with the kit's own commands"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-music-model, test: play, filter: an_import_into_a_song_keeps_the_songs_time }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-22"

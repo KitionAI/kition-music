@@ -1,0 +1,18 @@
+format: 1
+id: regressions/issue-automation-of-an-instrument
+feature: music.automation
+intent: >-
+  A value belongs to one object. Asked of another object of the same track, the refusal names the
+  one that has it: a track's `cutoff` was refused without a word of the instrument, whose it is.
+layer: gate
+dimension: ai
+source:
+  kind: synthetic
+  from: "songs built with the kit's own commands"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-music-model, test: commands, filter: an_automation_asked_of_the_wrong_object_names_the_right_one }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-23"

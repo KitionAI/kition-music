@@ -1,0 +1,17 @@
+format: 1
+id: music.midi/ramp
+feature: music.midi
+intent: >-
+  A tempo that rises is written as the steps it is played in.
+layer: gate
+dimension: conversion
+source:
+  kind: synthetic
+  from: "songs built with the kit's own commands"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-music-model, test: play, filter: a_ramp_is_written_as_steps }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-22"

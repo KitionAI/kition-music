@@ -1,0 +1,17 @@
+format: 1
+id: music.file/schema-described
+feature: music.file
+intent: >-
+  The schema names the kit and describes every value it stores.
+layer: gate
+dimension: conversion
+source:
+  kind: synthetic
+  from: "songs built with the kit's own commands"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-music-kdm, test: file, filter: the_schema_names_the_kit_and_describes_every_value }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-22"

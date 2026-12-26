@@ -1,0 +1,21 @@
+format: 1
+id: music.sound/too-much
+feature: music.sound
+intent: >-
+  A song with more notes held at once than can be played, or with effects that take more memory than there
+  is, is refused in the same words by the export, the measurement, the player and the check, which say
+  what to do; the most that can be is played.
+layer: gate
+dimension: robustness
+source:
+  kind: synthetic
+  from: "songs built with the kit's own commands"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-music-kit, test: sound, filter: a_song_that_takes_too_much_says_what }
+  - cargo-test: { package: kition-music-kit, filter: too_much_memory_is_told_in_words }
+  - cargo-test: { package: kition-music-model, test: score, filter: a_song_that_takes_too_much_is_refused_with_what_to_do }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-22"

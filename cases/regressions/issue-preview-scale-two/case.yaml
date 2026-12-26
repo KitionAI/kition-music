@@ -1,0 +1,19 @@
+format: 1
+id: regressions/issue-preview-scale-two
+feature: music.picture
+intent: >-
+  A picture asked for at scale 2 has twice the pixels both ways and is drawn with them, not enlarged;
+  file.render refused any scale above 1.
+layer: gate
+dimension: ai
+source:
+  kind: synthetic
+  from: "songs built with the kit's own commands"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-music-kit, test: files, filter: a_picture_at_scale_two_has_twice_the_pixels }
+  - cargo-test: { package: kition-music-picture, test: picture, filter: a_finer_picture_shows_the_same_with_finer_edges }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-22"

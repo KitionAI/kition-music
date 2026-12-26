@@ -1,0 +1,18 @@
+format: 1
+id: music.agent.one-way/corpus-basis
+feature: music.agent.one-way
+intent: >-
+  Two steps with a `basis` are taken on the sample song, the conformance song and the song of
+  every check.
+layer: gate
+dimension: ai
+source:
+  kind: synthetic
+  from: "songs built with the kit's own commands"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-music, test: one_way, filter: two_runs_of_two_steps_with_a_basis_are_taken_by_every_song }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-22"

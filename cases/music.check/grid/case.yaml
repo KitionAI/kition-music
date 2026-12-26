@@ -1,0 +1,17 @@
+format: 1
+id: music.check/grid
+feature: music.check
+intent: >-
+  A triplet written with three decimals is told; tuplets and notes played by hand are not.
+layer: gate
+dimension: ai
+source:
+  kind: synthetic
+  from: "songs built with the kit's own commands"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-music-kit, test: checks, filter: only_a_hair_beside_the_grid_is_told }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-22"

@@ -1,0 +1,18 @@
+format: 1
+id: music.fit/very-long
+feature: music.fit
+intent: >-
+  Two and three sections of the shortest phrases there are become a song of more than eight
+  hours, to the tick, in the time a person waits for it.
+layer: gate
+dimension: robustness
+source:
+  kind: synthetic
+  from: "songs built with the kit's own commands"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-music-model, test: fit, filter: a_very_long_song_of_very_short_phrases_is_made_soon }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-22"

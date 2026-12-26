@@ -1,0 +1,18 @@
+format: 1
+id: music.agent.guide/examples
+feature: music.agent.guide
+intent: >-
+  Each example runs as written from an empty folder: an example that fails teaches an agent the
+  failure.
+layer: gate
+dimension: ai
+source:
+  kind: synthetic
+  from: "songs built with the kit's own commands"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-music, test: guide, filter: every_example_in_the_guide_runs_as_written }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-22"

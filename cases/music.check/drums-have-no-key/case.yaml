@@ -1,0 +1,17 @@
+format: 1
+id: music.check/drums-have-no-key
+feature: music.check
+intent: >-
+  A drum track's notes are not held against the song's scale.
+layer: gate
+dimension: ai
+source:
+  kind: synthetic
+  from: "songs built with the kit's own commands"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-music-kit, test: checks, filter: drums_are_in_no_key }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-22"

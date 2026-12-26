@@ -1,0 +1,18 @@
+format: 1
+id: music.check/by-agent
+feature: music.check
+intent: >-
+  An agent checks a song with Kition's tool, looks at the target, runs the fix and finds nothing
+  more.
+layer: gate
+dimension: ai
+source:
+  kind: synthetic
+  from: "songs built with the kit's own commands"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-music, test: agent, filter: an_agent_checks_a_song_and_mends_it }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-22"

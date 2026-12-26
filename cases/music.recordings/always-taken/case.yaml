@@ -1,0 +1,17 @@
+format: 1
+id: music.recordings/always-taken
+feature: music.recordings
+intent: >-
+  The file of a recording that an undo brings back is taken however much is held beside it.
+layer: gate
+dimension: function
+source:
+  kind: synthetic
+  from: "songs built with the kit's own commands"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-music-kit, filter: a_file_an_undo_asks_for_is_always_taken }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-22"

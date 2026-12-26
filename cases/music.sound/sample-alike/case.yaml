@@ -1,0 +1,27 @@
+format: 1
+id: music.sound/sample-alike
+feature: music.sound
+intent: >-
+  The sample song is, byte for byte, the WAV files of `conformance/expected/sound.json`, from the
+  engine and as an agent's `music_export` writes them into the workspace.
+layer: gate
+dimension: fidelity
+source:
+  kind: synthetic
+  from: "songs built with the kit's own commands"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-music-kit, test: sound, filter: the_sample_sounds_as_expected }
+  - cargo-test: { package: kition-music, test: agent, filter: an_agent_measures_a_song_and_exports_its_sound }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+reference:
+  - id: sound
+    tool: KITION
+    version: "32ebc70, kition-sdk e69f5412"
+    platform: "macOS arm64; the Linux x86-64 of CI, Chromium and WebKit make the same bytes"
+    made: "2026-12-22"
+    how: "file.export of web/public/sample/Sample.kmusic as WAV of 16 and of 24 bits; the size and the FNV-1a digest of each file"
+    kind: self
+since: "2026-12-22"

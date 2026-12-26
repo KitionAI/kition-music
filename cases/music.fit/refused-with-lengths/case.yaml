@@ -1,0 +1,18 @@
+format: 1
+id: music.fit/refused-with-lengths
+feature: music.fit
+intent: >-
+  A length that cannot be reached is refused, changes nothing, and the answer names lengths that
+  can.
+layer: gate
+dimension: function
+source:
+  kind: synthetic
+  from: "songs built with the kit's own commands"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-music-model, test: fit, filter: what_cannot_be_reached_is_refused_with_what_can }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-22"

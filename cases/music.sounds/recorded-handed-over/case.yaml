@@ -1,0 +1,18 @@
+format: 1
+id: music.sounds/recorded-handed-over
+feature: music.sounds
+intent: >-
+  A page hands the engine the recordings of an instrument, which is no edit, and every open song
+  has them.
+layer: gate
+dimension: function
+source:
+  kind: synthetic
+  from: "songs built with the kit's own commands"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-music-kit, test: instruments, filter: a_page_hands_over_the_recordings_of_an_instrument }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-23"

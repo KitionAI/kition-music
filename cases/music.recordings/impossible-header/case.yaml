@@ -1,0 +1,18 @@
+format: 1
+id: music.recordings/impossible-header
+feature: music.recordings
+intent: >-
+  An audio file whose header says what no file can is refused as a damaged one, with what to do, by the
+  command and when a page hands it over.
+layer: gate
+dimension: robustness
+source:
+  kind: synthetic
+  from: "songs built with the kit's own commands"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-music-kit, test: recordings, filter: a_damaged_file_is_told_as_one }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-22"

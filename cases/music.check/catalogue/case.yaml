@@ -1,0 +1,18 @@
+format: 1
+id: music.check/catalogue
+feature: music.check
+intent: >-
+  Every code of the check catalogue has a song that gives it and nothing that was not meant; a
+  check changes nothing.
+layer: gate
+dimension: ai
+source:
+  kind: synthetic
+  from: "songs built with the kit's own commands"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-music-kit, test: checks, filter: every_code_has_a_song_that_gives_it_alone }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-22"

@@ -1,0 +1,17 @@
+format: 1
+id: music.measure/stretch
+feature: music.measure
+intent: >-
+  A stretch of a song, given in seconds, is measured alone.
+layer: gate
+dimension: ai
+source:
+  kind: synthetic
+  from: "songs built with the kit's own commands"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-music-kit, test: sound, filter: a_stretch_is_measured_by_the_clock }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-22"

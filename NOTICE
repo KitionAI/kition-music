@@ -1,0 +1,13 @@
+Kition Music
+Copyright (c) 2026 the Kition authors.
+Licensed under the Apache License, Version 2.0 (LICENSE).
+
+The recordings of instruments in web/public/instruments are made from recordings that their authors gave
+to the public domain (CC0 1.0). docs/attribution.md names them.
+
+Third-party material
+
+- MPL-2.0 crates used unmodified (source on crates.io): symphonia, symphonia-bundle-flac,
+  symphonia-bundle-mp3, symphonia-codec-aac, symphonia-codec-adpcm, symphonia-codec-alac,
+  symphonia-codec-pcm, symphonia-codec-vorbis, symphonia-common, symphonia-core,
+  symphonia-format-caf, symphonia-format-ogg, symphonia-format-riff, symphonia-metadata.

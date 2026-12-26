@@ -1,0 +1,18 @@
+format: 1
+id: music.sound/export-in-steps
+feature: music.sound
+intent: >-
+  An export that goes on a second of the song at a time, as the editor runs it, gives the bytes of
+  the one command, and one that is stopped leaves nothing behind.
+layer: gate
+dimension: function
+source:
+  kind: synthetic
+  from: "songs built with the kit's own commands"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-music-kit, test: sound, filter: an_export_in_steps_is_the_same_file }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-22"

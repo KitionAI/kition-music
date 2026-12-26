@@ -1,0 +1,17 @@
+format: 1
+id: music.agent.one-way/written-forms
+feature: music.agent.one-way
+intent: >-
+  Every member a command lists is accepted, and another is refused by its name, at every depth.
+layer: gate
+dimension: ai
+source:
+  kind: synthetic
+  from: "songs built with the kit's own commands"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-music, test: one_way, filter: each_member_listed_is_taken_and_another_is_refused_by_name }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-22"

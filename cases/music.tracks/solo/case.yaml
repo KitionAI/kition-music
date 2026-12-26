@@ -1,0 +1,17 @@
+format: 1
+id: music.tracks/solo
+feature: music.tracks
+intent: >-
+  A solo track is heard alone, with what it plays into.
+layer: gate
+dimension: function
+source:
+  kind: synthetic
+  from: "songs built with the kit's own commands"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-music-model, test: play, filter: solo_is_heard_alone_with_what_it_plays_into }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-22"

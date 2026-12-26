@@ -1,0 +1,18 @@
+format: 1
+id: music.measure/one-rendering
+feature: music.measure
+intent: >-
+  One rendering of a song gives the numbers that measuring the mix, a piece of it and each stem
+  alone gives.
+layer: gate
+dimension: ai
+source:
+  kind: synthetic
+  from: "songs and signals made by the test"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-music-sound, test: sound, filter: a_score_is_measured_in_one_rendering }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-22"

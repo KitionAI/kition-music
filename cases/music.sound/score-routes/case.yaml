@@ -1,0 +1,17 @@
+format: 1
+id: music.sound/score-routes
+feature: music.sound
+intent: >-
+  Outputs, sends, effects, volume, pan and mute are those of the tracks.
+layer: gate
+dimension: fidelity
+source:
+  kind: synthetic
+  from: "songs and signals made by the test"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-music-model, test: score, filter: every_track_is_a_strip }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-22"

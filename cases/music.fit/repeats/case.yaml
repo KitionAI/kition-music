@@ -1,0 +1,17 @@
+format: 1
+id: music.fit/repeats
+feature: music.fit
+intent: >-
+  Phrases of a section that may repeat are repeated to reach the length.
+layer: gate
+dimension: function
+source:
+  kind: synthetic
+  from: "songs built with the kit's own commands"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-music-model, test: fit, filter: phrases_are_repeated }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-22"

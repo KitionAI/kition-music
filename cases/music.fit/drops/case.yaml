@@ -1,0 +1,17 @@
+format: 1
+id: music.fit/drops
+feature: music.fit
+intent: >-
+  Phrases are dropped, down to one, never the whole section.
+layer: gate
+dimension: function
+source:
+  kind: synthetic
+  from: "songs built with the kit's own commands"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-music-model, test: fit, filter: phrases_are_dropped_down_to_one }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-22"

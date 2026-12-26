@@ -1,0 +1,17 @@
+format: 1
+id: music.collab.merge/changed-elsewhere
+feature: music.collab.merge
+intent: >-
+  A file changed elsewhere is taken into the open song, in nobody's undo.
+layer: gate
+dimension: collab
+source:
+  kind: synthetic
+  from: "songs built with the kit's own commands"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-music-kit, test: contract, filter: a_file_changed_elsewhere_is_taken_in }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-22"

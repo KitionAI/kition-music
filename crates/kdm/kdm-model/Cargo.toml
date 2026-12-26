@@ -1,0 +1,16 @@
+[package]
+name = "kition-music-kdm"
+description = "The Music kit's KDM model: schema kit.music 1, the view of a song, validation and repair, and the .kmusic file as a KDM state."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+kition-kit = { workspace = true }
+kition-music-kmusic = { workspace = true }
+serde_json = { workspace = true }

@@ -1,0 +1,19 @@
+format: 1
+id: music.measure/by-name
+feature: music.measure
+intent: >-
+  `song.measure {ids}` tells only of the tracks and sections named, with the numbers they have in
+  the whole answer, so an agent reads every track of a song too large for one answer.
+layer: gate
+dimension: ai
+source:
+  kind: synthetic
+  from: "songs built with the kit's own commands"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-music-kit, test: sound, filter: some_tracks_and_sections_are_measured_by_name }
+  - cargo-test: { package: kition-music, test: agent, filter: an_agent_measures_every_track_of_a_large_song }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-22"

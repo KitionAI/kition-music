@@ -1,0 +1,17 @@
+format: 1
+id: music.agent.guide/start-short
+feature: music.agent.guide
+intent: >-
+  The start section stays within what a model reads first (3,500 characters).
+layer: gate
+dimension: ai
+source:
+  kind: synthetic
+  from: "songs built with the kit's own commands"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-music, test: guide, filter: the_start_of_the_guide_is_short }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-22"

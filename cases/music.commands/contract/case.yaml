@@ -1,0 +1,17 @@
+format: 1
+id: music.commands/contract
+feature: music.commands
+intent: >-
+  The document keeps the Kition SDK's contract for kits.
+layer: gate
+dimension: function
+source:
+  kind: synthetic
+  from: "songs built with the kit's own commands"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-music-kit, test: contract, filter: keeps_the_kit_sdk_contract }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-22"

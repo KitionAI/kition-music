@@ -1,0 +1,20 @@
+format: 1
+id: regressions/issue-slow-attack-not-told
+feature: music.sounds
+intent: >-
+  Who writes a song learns that the notes of a preset are heard late: `preset.list`, asked for
+  the instrument by its `kind`, answers `heardAfter`, how long after its start a note has half the
+  loudness it holds, for each preset that needs time to sound, and nothing for one that is heard at
+  once. Each is what a rendered song measures. A fiddle written on a cut of a film was heard after it, and nothing said so.
+layer: gate
+dimension: ai
+source:
+  kind: synthetic
+  from: "songs built with the kit's own commands"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-music-kit, test: sound, filter: a_preset_says_when_it_is_heard }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-26"

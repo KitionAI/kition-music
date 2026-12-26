@@ -1,0 +1,17 @@
+format: 1
+id: music.sound/score-own-chance
+feature: music.sound
+intent: >-
+  Another note or another tempo changes nothing in how a note sounds.
+layer: gate
+dimension: fidelity
+source:
+  kind: synthetic
+  from: "songs and signals made by the test"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-music-model, test: score, filter: a_notes_chance_is_its_own }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-22"

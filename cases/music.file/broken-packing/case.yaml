@@ -1,0 +1,17 @@
+format: 1
+id: music.file/broken-packing
+feature: music.file
+intent: >-
+  A file whose packed data is broken is refused as damaged, wherever in it that is.
+layer: gate
+dimension: robustness
+source:
+  kind: synthetic
+  from: "songs built with the kit's own commands"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-music-kdm, test: file, filter: a_file_whose_packed_data_is_broken_is_refused }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-22"

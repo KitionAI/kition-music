@@ -1,0 +1,26 @@
+format: 1
+id: music.editor.arrange/by-hand
+feature: music.editor.arrange
+intent: >-
+  In the arrangement a person moves, copies, lengthens, cuts and deletes clips, makes a pattern on
+  an empty place, names a section, adds a submix, mutes a track and draws a loop. Each gesture is
+  one step to undo, and a clip that would lie over another stays where it was.
+layer: gate
+dimension: function
+source:
+  kind: synthetic
+  from: "songs built with the kit's own commands"
+  license: owned
+input: []
+steps:
+  - exec:
+      cmd: [node, web/tests/arrange.mjs, chromium]
+  - exec:
+      cmd: [node, web/tests/arrange.mjs, webkit]
+expected:
+  - { actual: "out:exec", compare: exit, value: 0 }
+  - { actual: "out:exec", compare: exit, value: 0 }
+since: "2026-12-22"
+timeout_s: 60
+requires: [chromium, webkit]
+tags: [browser]

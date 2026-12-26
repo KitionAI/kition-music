@@ -1,0 +1,17 @@
+format: 1
+id: music.check/targets
+feature: music.check
+intent: >-
+  Every diagnostic's target can be drawn as it is.
+layer: gate
+dimension: ai
+source:
+  kind: synthetic
+  from: "songs built with the kit's own commands"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-music-kit, test: checks, filter: a_target_is_a_view }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-22"

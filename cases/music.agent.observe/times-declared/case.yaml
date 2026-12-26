@@ -1,0 +1,18 @@
+format: 1
+id: music.agent.observe/times-declared
+feature: music.agent.observe
+intent: >-
+  The manifest names every time in what an inspection answers, so an agent never reads the
+  engine's units.
+layer: gate
+dimension: ai
+source:
+  kind: synthetic
+  from: "songs built with the kit's own commands"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-music-kit, test: contract, filter: the_manifest_names_every_time_an_agent_inspects }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-22"

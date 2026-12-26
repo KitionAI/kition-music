@@ -1,0 +1,18 @@
+format: 1
+id: music.editor.arrange/all-or-none
+feature: music.editor.arrange
+intent: >-
+  When one command of a gesture is refused, the song is as it was, and so is what can be undone and
+  redone.
+layer: gate
+dimension: function
+source:
+  kind: synthetic
+  from: "songs built with the kit's own commands"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-music-kit, test: editor, filter: a_refused_step_takes_the_others_back }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-22"

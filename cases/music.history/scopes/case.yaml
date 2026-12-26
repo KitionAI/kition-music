@@ -1,0 +1,17 @@
+format: 1
+id: music.history/scopes
+feature: music.history
+intent: >-
+  Undo takes back the caller's own last step and never the other's.
+layer: gate
+dimension: function
+source:
+  kind: synthetic
+  from: "songs built with the kit's own commands"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-music-kit, test: contract, filter: undo_keeps_to_its_scope }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-22"

@@ -1,0 +1,17 @@
+format: 1
+id: music.sounds/sends
+feature: music.sounds
+intent: >-
+  A send goes to a submix and to nothing else.
+layer: gate
+dimension: function
+source:
+  kind: synthetic
+  from: "songs built with the kit's own commands"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-music-model, test: commands, filter: sends_go_to_submixes }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-22"

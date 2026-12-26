@@ -1,0 +1,17 @@
+format: 1
+id: music.file/same-bytes
+feature: music.file
+intent: >-
+  A song that did not change saves to the same bytes.
+layer: gate
+dimension: conversion
+source:
+  kind: synthetic
+  from: "songs built with the kit's own commands"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-music-kit, test: contract, filter: a_song_saves_to_the_same_bytes_until_it_changes }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-22"

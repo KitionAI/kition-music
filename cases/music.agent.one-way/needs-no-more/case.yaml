@@ -1,0 +1,18 @@
+format: 1
+id: music.agent.one-way/needs-no-more
+feature: music.agent.one-way
+intent: >-
+  A write that leaves the starts where they are goes through beside a change of the tempo or of
+  the length of a pattern: it does not need them.
+layer: gate
+dimension: ai
+source:
+  kind: synthetic
+  from: "songs built with the kit's own commands"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-music, test: one_way, filter: a_write_goes_through_beside_what_it_does_not_need }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-22"

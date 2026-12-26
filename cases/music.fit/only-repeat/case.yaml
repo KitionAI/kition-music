@@ -1,0 +1,17 @@
+format: 1
+id: music.fit/only-repeat
+feature: music.fit
+intent: >-
+  Only sections whose fit is repeat change; an intro and an ending stay.
+layer: gate
+dimension: function
+source:
+  kind: synthetic
+  from: "songs built with the kit's own commands"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-music-model, test: fit, filter: only_sections_that_repeat_change }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-22"

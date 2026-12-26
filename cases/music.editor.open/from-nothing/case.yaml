@@ -1,0 +1,25 @@
+format: 1
+id: music.editor.open/from-nothing
+feature: music.editor.open
+intent: >-
+  A person who opens a new song is offered a sound to start with, writes eight bars of drums and of a
+  tune with the mouse, and exports them as a WAV file that is as long as they are and not silent.
+layer: gate
+dimension: function
+source:
+  kind: synthetic
+  from: "songs built with the kit's own commands"
+  license: owned
+input: []
+steps:
+  - exec:
+      cmd: [node, web/tests/write.mjs, chromium]
+  - exec:
+      cmd: [node, web/tests/write.mjs, webkit]
+expected:
+  - { actual: "out:exec", compare: exit, value: 0 }
+  - { actual: "out:exec", compare: exit, value: 0 }
+since: "2026-12-22"
+timeout_s: 60
+requires: [chromium, webkit]
+tags: [browser]

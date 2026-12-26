@@ -1,0 +1,18 @@
+format: 1
+id: music.recordings/length-of-each
+feature: music.recordings
+intent: >-
+  Of two recordings that say different lengths of one file, one is right, whichever is looked at
+  first.
+layer: gate
+dimension: robustness
+source:
+  kind: synthetic
+  from: "songs built with the kit's own commands"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-music-kit, filter: the_length_is_looked_at_for_each_recording }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-22"

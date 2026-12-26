@@ -1,0 +1,20 @@
+[package]
+name = "kition-music-picture"
+description = "Pictures of a song: the arrangement, and the notes of a pattern as a piano roll."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+kition-kit = { workspace = true }
+kition-music-kdm = { workspace = true }
+kition-music-model = { workspace = true }
+png = { workspace = true }
+
+[dev-dependencies]
+serde_json = { workspace = true }

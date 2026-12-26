@@ -1,0 +1,18 @@
+format: 1
+id: music.recordings/levels-that-join
+feature: music.recordings
+intent: >-
+  Clips that join keep their own levels until just before they meet: in the last 1/96 of a quarter
+  note the first slides to the second's, so that there is no click.
+layer: gate
+dimension: fidelity
+source:
+  kind: synthetic
+  from: "songs built with the kit's own commands"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-music-model, test: recordings, filter: clips_that_join_keep_their_own_levels }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-22"

@@ -1,0 +1,18 @@
+format: 1
+id: music.agent.act/measures-and-exports
+feature: music.agent.act
+intent: >-
+  An agent measures a stretch of a song, and exports the song as WAV files of 24 and 16 bits and
+  as a file for each track.
+layer: gate
+dimension: ai
+source:
+  kind: synthetic
+  from: "songs built with the kit's own commands"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-music, test: agent, filter: an_agent_measures_a_song_and_exports_its_sound }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-22"

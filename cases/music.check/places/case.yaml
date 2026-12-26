@@ -1,0 +1,17 @@
+format: 1
+id: music.check/places
+feature: music.check
+intent: >-
+  A message names the bar and the beat, across a change of time signature.
+layer: gate
+dimension: ai
+source:
+  kind: synthetic
+  from: "songs built with the kit's own commands"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-music-kit, test: checks, filter: places_are_told_as_people_count_them }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-22"

@@ -1,0 +1,87 @@
+<div align="center">
+
+# Kition Music
+
+**Kition Music: write songs and backing tracks, for people and AI agents**
+
+Sections · Tracks · Patterns and notes · Instruments · Fit to length · WAV and MIDI · MCP tools for agents
+
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-5645d4)](LICENSE)
+[![KHP 202612](https://img.shields.io/badge/KHP-202612-5645d4)](https://github.com/kitharness/kitharness)
+[![Engine: Rust](https://img.shields.io/badge/engine-Rust%20%2B%20WebAssembly-5645d4)](bindings/wasm)
+
+[Give it to your agent](#give-it-to-your-agent) · [Developer docs](https://developer.kition.ai) · [KHP](https://github.com/kitharness/kitharness)
+
+</div>
+
+A film is cut, and the music does not end where the picture does. You trim it, fade it, and the
+last chord is gone. The song was a finished recording, so nobody can add four bars to its verse.
+
+Music keeps a song as notes in a `.kmusic` file on your disk. Its sections know which phrases may
+repeat, so a song can be made as long as the picture and still end on its ending. An AI agent
+writes in the same file through the same engine: chords, a bass line, a beat, and where each plays.
+
+<img src="assets/readme/hero.png" alt="The Music editor on a song of 24 bars: a strip of four sections above rows of drums, bass, keys and a lead, each clip with its notes." width="100%" />
+
+## What it does
+
+### Why Music
+
+- **As long as it has to be.** Ask for 30 seconds: Music repeats or drops whole phrases of the
+  sections you allow, then changes the tempo a little. When that cannot reach it, it says which
+  lengths it can.
+- **Write once, play often.** A pattern holds the notes; clips play it wherever you put them. Change
+  the pattern and every clip follows, or give one clip a pattern of its own.
+- **Exact time.** Notes keep to quarter notes, triplets and quintuplets land where they should, and
+  a tempo that rises over eight bars is the same everywhere.
+- **Its own instruments.** Recordings of a piano, a string section, a flute, a two-string fiddle, a zither,
+  a classical guitar, an electric bass and a drum kit come with it, beside synthesized drums, bass, an electric piano and a
+  synthesizer, with presets, effects and shared reverbs. There is nothing else to install. A song is the same sound on every machine, written as one WAV file or one for each
+  track, with its sections and tempo inside so a film cuts to its beats.
+- **Your recordings too.** Drop an audio file on the arrangement and it plays at its own speed, or give it
+  to the sampler and play it at the pitch of the notes.
+- **MIDI in and out.** Bring in a `.mid` file with its tempos and markers, and write one that other
+  music software opens.
+- **Built for agents.** An agent writes a whole arrangement in one run that happens completely or
+  not at all, looks at a picture of it, reads its loudness and balance as numbers, and can work in a
+  draft you review.
+- **Your file, open source.** A song is a `.kmusic` file you keep. Engine and editor are Apache-2.0.
+
+### Formats
+
+| Opens | Creates | Exports |
+| --- | --- | --- |
+| `.kmusic` | `.kmusic` | `.wav` `.mid` |
+
+## Quick start
+
+### Give it to your agent
+
+Build the headless executable ([docs/development.md](docs/development.md#build-and-test)) and serve
+it to an agent with the Kition SDK's
+[`kition` command line](https://github.com/KitionAI/kition-sdk/blob/main/docs/sdk/cli.md). The agent
+gets the `music_*` tools on a folder of songs; its guide, with examples to run as they are, is
+[agent/guide.md](agent/guide.md).
+
+## Maturity
+
+Version 0.2.7 · KHP 202612, conformance level `agent-ready`. Not published yet.
+
+| Works today | Partly there | Not yet |
+| --- | --- | --- |
+| Sections, tracks, patterns, notes and clips, by commands<br />Tempo and time signature changes, key and swing<br />Fitting a song to a length<br />Twelve instruments with presets, eight of them recorded from real ones, effects and sends<br />Recordings from audio files, on tracks and in a sampler<br />WAV export, of the song or of each track<br />Loudness, peaks and balance measured<br />MIDI import and export<br />Checks of a song<br />Pictures of the arrangement and of a pattern<br />The editor: the arrangement, notes, drum steps, mixer, sounds and automation by hand, and playback | The song is measured, and nobody has judged by ear how it sounds | Recording from a microphone<br />Comments and live co-editing |
+
+Known gaps: [docs/gaps.md](docs/gaps.md). What's next: [docs/roadmap.md](docs/roadmap.md).
+
+## Build and contribute
+
+Build and test instructions are in [docs/development.md](docs/development.md). How the kit is built
+is in [docs/architecture.md](docs/architecture.md), and how it is tested in
+[docs/quality.md](docs/quality.md).
+
+## License
+
+Apache-2.0 ([LICENSE](LICENSE)). Third-party licenses and notices are listed in [NOTICE](NOTICE)
+and [docs/attribution.md](docs/attribution.md).
+
+The songs you make with Kition Music are yours.

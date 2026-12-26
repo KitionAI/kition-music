@@ -1,0 +1,17 @@
+format: 1
+id: music.measure/silence
+feature: music.measure
+intent: >-
+  A second of silence is found, a rest is not, and silence has no level.
+layer: gate
+dimension: ai
+source:
+  kind: synthetic
+  from: "songs and signals made by the test"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-music-sound, test: sound, filter: silence_is_found_and_has_no_level }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-22"

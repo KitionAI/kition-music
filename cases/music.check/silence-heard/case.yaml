@@ -1,0 +1,20 @@
+format: 1
+id: music.check/silence-heard
+feature: music.check
+intent: >-
+  A song whose notes are played and not heard, with its master muted or turned all the way down, is
+  told as silent; one where only a reverb is solo is not, for what is sent to it sounds, as does what
+  a muted track sends before its fader. Something else that is wrong does not hide the silence.
+layer: gate
+dimension: ai
+source:
+  kind: synthetic
+  from: "songs built with the kit's own commands"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-music-kit, test: checks, filter: silence_is_what_is_heard }
+  - cargo-test: { package: kition-music-kit, test: checks, filter: what_is_sent_before_the_fader_is_heard_of_a_muted_track }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-22"

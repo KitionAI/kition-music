@@ -1,0 +1,18 @@
+format: 1
+id: music.large/long-ramp
+feature: music.large
+intent: >-
+  A ramp over the longest song there can be is played, checked, drawn and edited without a wait:
+  its tempos are worked out once for each of these.
+layer: gate
+dimension: performance
+source:
+  kind: synthetic
+  from: "songs built with the kit's own commands"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-music-kit, test: large, filter: a_ramp_over_the_longest_song_is_worked_out_once }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-22"

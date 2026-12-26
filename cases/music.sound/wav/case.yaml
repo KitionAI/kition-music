@@ -1,0 +1,18 @@
+format: 1
+id: music.sound/wav
+feature: music.sound
+intent: >-
+  A song is exported as a WAV file of 16, 24 or 32 bits, at the song's rate, with what rings on
+  after its end and with its tempos, time signatures and sections.
+layer: gate
+dimension: function
+source:
+  kind: synthetic
+  from: "songs built with the kit's own commands"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-music-kit, test: sound, filter: a_song_goes_out_as_wav }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-22"

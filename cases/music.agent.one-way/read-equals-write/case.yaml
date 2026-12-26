@@ -1,0 +1,17 @@
+format: 1
+id: music.agent.one-way/read-equals-write
+feature: music.agent.one-way
+intent: >-
+  What an agent reads of a song, written back unchanged, changes nothing.
+layer: gate
+dimension: ai
+source:
+  kind: synthetic
+  from: "songs built with the kit's own commands"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-music, test: one_way, filter: what_is_read_and_written_back_changes_nothing }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-22"

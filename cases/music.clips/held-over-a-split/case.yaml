@@ -1,0 +1,18 @@
+format: 1
+id: music.clips/held-over-a-split
+feature: music.clips
+intent: >-
+  A note held over the place a clip is split at sounds on, with the same chance, in patterns that
+  repeat too.
+layer: gate
+dimension: fidelity
+source:
+  kind: synthetic
+  from: "songs built with the kit's own commands"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-music-model, test: play, filter: a_split_clip_scores_as_the_whole }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-22"

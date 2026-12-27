@@ -7,8 +7,9 @@ executable.
 | Library | License | Through |
 |---|---|---|
 | Kition SDK: `kition-kit`, `kition-container`, `kition-headless`, `kition-kit-server`, `kition-media-music`, `kition-media-music-worklet`, `kition-media-source`, `kition-media-playback`, `kition-media-audio-dsp` | Apache-2.0 | direct, pinned by commit in `Cargo.toml` |
-| Kition SDK: `kition-kdm`, `kition-kit-process-protocol` | Apache-2.0 | the Kition SDK crates above |
-| serde, serde_json | MIT OR Apache-2.0 | direct |
+| Kition SDK: `kition-kdm`, `kition-package`, `kition-kit-process-protocol`, `kition-media-synth`, `kition-media-mixer` and the other `kition-media-*` crates in `Cargo.lock` | Apache-2.0 | the Kition SDK crates above |
+| symphonia and its 13 crates named in [NOTICE](../NOTICE) | MPL-2.0 | `kition-media-playback` (decoding audio files), unmodified |
+| serde_json | MIT OR Apache-2.0 | direct |
 | base64 | MIT OR Apache-2.0 | direct (files in command answers) |
 | png | MIT OR Apache-2.0 | direct (pictures of a song) |
 
@@ -34,9 +35,9 @@ executable. `tools/instruments` makes them from these, all under CC0 1.0:
 The full dependency list with versions is `Cargo.lock`; `cargo tree -e normal` shows which crate
 brings in which. When a dependency is added, add its row here in the same change.
 
-The editor in `web/` is built on `@kition/sdk` (kition-sdk, Apache-2.0) and draws Kition Tessera's
-icons from `@kition/tessera` (Apache-2.0); its npm dependencies are listed in `web/package.json`
-under their own licenses.
+The editor in `web/` is built on `@kition/sdk` (kition-sdk, Apache-2.0), React and React DOM (MIT), and
+draws Kition Tessera's icons from `@kition/tessera` (Apache-2.0; some of them are drawn from Lucide's,
+under the ISC License, as Tessera's own NOTICE says). `web/pnpm-lock.yaml` has every npm package.
 
 The sample song and the conformance songs are written by this repository
-(`bindings/wasm/examples/sample.rs`).
+(`bindings/wasm/examples/sample.rs` and `bindings/wasm/examples/checks.rs`).

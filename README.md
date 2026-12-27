@@ -37,7 +37,7 @@ writes in the same file through the same engine: chords, a bass line, a beat, an
 - **Its own instruments.** Recordings of a piano, a string section, a flute, a two-string fiddle, a zither,
   a classical guitar, an electric bass and a drum kit come with it, beside synthesized drums, bass, an electric piano and a
   synthesizer, with presets, effects and shared reverbs. There is nothing else to install. A song is the same sound on every machine, written as one WAV file or one for each
-  track, with its sections and tempo inside so a film cuts to its beats.
+  track or submix that plays into the master, with its sections and tempo inside so a film cuts to its beats.
 - **Your recordings too.** Drop an audio file on the arrangement and it plays at its own speed, or give it
   to the sampler and play it at the pitch of the notes.
 - **MIDI in and out.** Bring in a `.mid` file with its tempos and markers, and write one that other
@@ -69,7 +69,7 @@ Version 0.2.7 · KHP 202612, conformance level `agent-ready`. Not published yet.
 
 | Works today | Partly there | Not yet |
 | --- | --- | --- |
-| Sections, tracks, patterns, notes and clips, by commands<br />Tempo and time signature changes, key and swing<br />Fitting a song to a length<br />Twelve instruments with presets, eight of them recorded from real ones, effects and sends<br />Recordings from audio files, on tracks and in a sampler<br />WAV export, of the song or of each track<br />Loudness, peaks and balance measured<br />MIDI import and export<br />Checks of a song<br />Pictures of the arrangement and of a pattern<br />The editor: the arrangement, notes, drum steps, mixer, sounds and automation by hand, and playback | The song is measured, and nobody has judged by ear how it sounds | Recording from a microphone<br />Comments and live co-editing |
+| Sections, tracks, patterns, notes and clips, by commands<br />Tempo and time signature changes, key and swing<br />Fitting a song to a length<br />Twelve instruments with presets, eight of them recorded from real ones, effects and sends<br />Recordings from audio files, on tracks and in a sampler<br />WAV export, of the song or of each track or submix that plays into the master<br />Loudness, peaks and balance measured<br />MIDI import and export<br />Checks of a song<br />Pictures of the arrangement and of a pattern<br />The editor: the arrangement, notes, drum steps, mixer, sounds and automation by hand, and playback | The song is measured, and nobody has judged by ear how it sounds | Recording from a microphone<br />Comments and live co-editing |
 
 Known gaps: [docs/gaps.md](docs/gaps.md). What's next: [docs/roadmap.md](docs/roadmap.md).
 

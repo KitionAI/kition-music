@@ -64,10 +64,13 @@ Every known shortfall of Kition Music, from the feature catalogue. Update the fe
 - **Measures find faults, not taste:** loudness, peaks, balance, silence and stolen voices are numbers;
   whether a song sounds good is for a person to hear.
 - **MIDI export writes what is heard, not the sounds:** swing and clips are written into the notes, and
-  each track has its volume, pan and the nearest General MIDI program; effects, sends, automation and
-  the instruments' parameters are not in the file.
+  each track has its volume and pan. The electric piano, the synthesized bass and the synthesized drums
+  ask for their General MIDI sound; every other instrument, the recorded ones too (the acoustic drums
+  among them), asks for a synthesizer lead.
+  Effects, sends, automation and the instruments' parameters are not in the file.
 - **MIDI import takes notes, volume, pan and the held pedal, tempos, time signatures, the key and
-  markers:** other controllers, pitch bend and pressure are passed over, and a track gets the nearest of
-  the kit's instruments.
+  markers:** other controllers, pitch bend and pressure are passed over. A track with a
+  piano's or a mallet instrument's program, or with none, gets the electric piano; a bass the
+  synthesized bass; a drum track the synthesized drums; every other the synthesizer.
 - **A picture has no words:** the arrangement shows sections, clips and notes; names are in
   `music_inspect`.

@@ -86,7 +86,12 @@ pnpm test:write              # tests/write.mjs: a song from nothing, in both
 pnpm test:play               # tests/play.mjs: the song is heard, in both
 pnpm test:export             # tests/export.mjs: the WAV files of the export dialog, in both
 pnpm test:recordings         # tests/recordings.mjs: sounds from files, shown, played and opened again, in both
+pnpm test:instruments        # tests/instruments.mjs: the recorded instruments, fetched when they are played, in both
 ```
+
+The `test:*` scripts need the browsers once: `pnpm exec playwright install chromium webkit`.
+`cargo xtask manifest` and `pnpm test:contract` need a kition-sdk checkout next to this repository
+(the first also takes the one `KITION_SDK_DIR` names).
 
 `pnpm install` installs the published `@kition/sdk` and `@kition/tessera`. To work against local
 checkouts instead, run `KITION_LINK=1 pnpm install`: `web/.pnpmfile.cjs` then links both from the

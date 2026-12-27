@@ -4,7 +4,7 @@ feature: music.recordings
 intent: >-
   A save of an open song compresses the audio files the last save did not write and no others, and one
   that is packed already, as an MP3 is, is written as it is; the file is the same bytes as one written
-  whole. Every run of an agent's commands compressed all recordings of the song again: over four seconds
+  whole. For that only what had to be compressed stays in memory, 256 MB of it at most. Every run of an agent's commands compressed all recordings of the song again: over four seconds
   for 104 MB of them.
 layer: gate
 dimension: function
@@ -16,6 +16,7 @@ input: []
 steps:
   - cargo-test: { package: kition-music-kit, filter: a_save_compresses_no_recording_again }
   - cargo-test: { package: kition-music-kdm, test: file, filter: a_packed_recording_is_not_packed_once_more }
+  - cargo-test: { package: kition-music-kdm, test: file, filter: a_save_keeps_in_memory_only_the_recordings_it_compressed }
 expected:
   - { actual: "out:cargo-test", compare: exit, value: 0 }
 since: "2026-12-26"

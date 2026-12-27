@@ -82,6 +82,7 @@ Changes to Kition Music, newest first. A version is the `version` in `kit.json`.
   as a melody. A file of another program is played by what sounds nearest: strings by the strings, a flute by
   the flute, guitars by the guitar.
 - Saving a song with recordings compresses only the audio files that are new since the last save, and packed
-  ones, such as an MP3, not at all. The first save after a song is opened still compresses the others.
+  ones, such as an MP3, not at all. The first save after a song is opened still compresses the others. Up to 256 MB of
+  the compressed files stay in memory for that, and nothing else of the saved file.
 - An agent names an audio or MIDI file by its path in the workspace, also for a song in a subfolder; a file
   above the song's folder was refused.

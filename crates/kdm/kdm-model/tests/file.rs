@@ -88,6 +88,26 @@ fn a_packed_recording_is_not_packed_once_more() {
     }
 }
 
+/// From one save to the next only what the next can use stays in memory: of an MP3 nothing, of a WAV file
+/// the packed bytes, once.
+#[test]
+fn a_save_keeps_in_memory_only_the_recordings_it_compressed() {
+    // Half of each byte is always 0, so it is packed to about half.
+    let wav: Vec<u8> =
+        b"RIFF\x24\0\0\0WAVEfmt ".iter().copied().chain((0..200_000u32).map(|at| (at.wrapping_mul(0x9e37_79b9) >> 28) as u8)).collect();
+    let mp3 = [&b"ID3\x04\0"[..], &wav].concat();
+    let saved = save_package(&recorded(&mp3), None, &carrying(&[&mp3])).unwrap();
+    assert_eq!((saved.base.kept(), saved.base.compressed()), (0, Some(0)), "an MP3");
+    let state = recorded(&wav);
+    let saved = save_package(&state, None, &carrying(&[&wav])).unwrap();
+    let kept = saved.base.kept();
+    assert!(kept > 1_000 && kept < 150_000 && kept <= saved.bytes.len() + 1_000, "{kept} of {}", saved.bytes.len());
+    let again = save_package(&state, Some(&saved.base), &carrying(&[&wav])).unwrap();
+    assert_eq!((again.bytes == saved.bytes, again.base.kept(), again.base.compressed()), (true, kept, Some(0)));
+    // The song is saved without it: nothing is left.
+    assert_eq!(save_file(&state, Some(&again.base)).unwrap().base.kept(), 0);
+}
+
 /// Bytes that are not those of their name are not the recording's: they are left out, and the song opens.
 #[test]
 fn a_damaged_recording_is_a_missing_one() {

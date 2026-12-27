@@ -15,7 +15,7 @@ use std::sync::Arc;
 use kition_kit::kdm::asset::{AssetRef, is_asset_hash, sha256_hex};
 use kition_kit::kdm::{ActorId, KDM_VERSION, KdmError, KdmState, Origin, Tx, Version};
 use kition_kit::session::{KitError, Result};
-use kition_music_kmusic::{self as kmusic, Container, MAX_ENTRY_BYTES, Meta, Written};
+use kition_music_kmusic::{self as kmusic, Container, MAX_ENTRY_BYTES, Meta, Parts, Written};
 
 use crate::{KIT, root_id, schema};
 
@@ -29,6 +29,12 @@ pub const MAX_FILE: u64 = 450 << 20;
 /// The most all audio files of a song have together when one is added: as packed they leave the content of
 /// the song its room in [`MAX_TOTAL_BYTES`](kition_music_kmusic::MAX_TOTAL_BYTES).
 pub const MAX_FILES: u64 = 1 << 30;
+/// The most bytes of packed audio files that stay in memory from one save to the next. What they are for is
+/// time: each 100 MB of them take a save about four seconds to compress. What they cost is room, in a page
+/// that has 4 GB for everything: the audio files themselves, up to 1 GB, and the file that is written, as
+/// much again. A quarter of that holds about half an hour of sound that nobody has packed; what is longer is
+/// compressed again by each save.
+pub const KEPT: usize = 256 << 20;
 
 /// Audio files by the SHA-256 of their bytes.
 pub type Assets = BTreeMap<String, Arc<Vec<u8>>>;
@@ -39,10 +45,11 @@ pub struct FileBase {
     version: Version,
     doc_id: String,
     /// Entries this build does not know, written back as they were.
-    extra: Vec<(String, Vec<u8>)>,
-    /// The file itself, when a save wrote it and it carries audio files: the next save takes those that did
-    /// not change from it, packed as they are, instead of compressing minutes of sound again.
-    written: Option<Arc<Written>>,
+    extra: Arc<Vec<(String, Vec<u8>)>>,
+    /// What is left of a save that carries audio files once its file is handed out: those that it had to
+    /// compress, up to [`KEPT`]. The next save takes them as they are packed there, where they did not change,
+    /// instead of compressing minutes of sound again.
+    written: Option<Written>,
 }
 
 impl FileBase {
@@ -54,7 +61,12 @@ impl FileBase {
     /// How many entries of the file the save that wrote it compressed: of its audio files those that are not
     /// packed already and were not in the save before it. `None` when no save wrote it, or it carries none.
     pub fn compressed(&self) -> Option<usize> {
-        self.written.as_ref().map(|written| written.compressed())
+        self.written.as_ref().map(Written::compressed)
+    }
+
+    /// How many bytes of the file stay in memory for the next save.
+    pub fn kept(&self) -> usize {
+        self.written.as_ref().map_or(0, Written::kept)
     }
 }
 
@@ -108,7 +120,7 @@ pub fn open_file(bytes: &[u8], actor: ActorId) -> Result<OpenedFile> {
     let repaired = repair_once(&mut kdm_state)?;
     kdm_state.take_changed();
     let (assets, extra) = apart(parts.extra);
-    Ok(OpenedFile { kdm_state, base: FileBase { version, doc_id, extra, written: None }, assets, repaired })
+    Ok(OpenedFile { kdm_state, base: FileBase { version, doc_id, extra: Arc::new(extra), written: None }, assets, repaired })
 }
 
 /// The audio files among a file's other entries, and the entries this build does not know.
@@ -181,25 +193,26 @@ pub fn save_package(kdm_state: &KdmState, base: Option<&FileBase>, assets: &Asse
     let base = base.filter(|base| base.doc_id == doc_id);
     let extra = base.map(|base| base.extra.clone()).unwrap_or_default();
     let named = if assets.is_empty() { BTreeSet::new() } else { named_assets(kdm_state)? };
-    let carried = assets.iter().filter(|(hash, _)| named.contains(*hash)).map(|(hash, bytes)| (format!("{ASSETS}{hash}"), bytes.to_vec()));
-    let parts = Container {
-        meta: Meta {
-            kit: KIT.to_owned(),
-            kdm: KDM_VERSION,
-            schema_version: kdm_state.schema().schema_version,
-            doc_id: doc_id.clone(),
-            ..Default::default()
-        },
-        content: kdm_state.content_snapshot()?,
-        extra: carried.chain(extra.iter().cloned()).collect(),
+    let carried: Vec<(String, &[u8])> =
+        assets.iter().filter(|(hash, _)| named.contains(*hash)).map(|(hash, bytes)| (format!("{ASSETS}{hash}"), bytes.as_slice())).collect();
+    let meta = Meta {
+        kit: KIT.to_owned(),
+        kdm: KDM_VERSION,
+        schema_version: kdm_state.schema().schema_version,
+        doc_id: doc_id.clone(),
+        ..Default::default()
     };
-    let last = base.and_then(|base| base.written.as_deref());
-    let written = kmusic::write_over(&parts, last).map_err(|error| KitError::new(error.to_string()))?;
-    let (bytes, written) =
-        if parts.extra.len() > extra.len() { (written.bytes().to_vec(), Some(Arc::new(written))) } else { (written.into_bytes(), None) };
+    let content = kdm_state.content_snapshot()?;
+    let known = carried.iter().map(|(name, bytes)| (name.as_str(), *bytes));
+    let entries: Vec<(&str, &[u8])> = known.chain(extra.iter().map(|(name, bytes)| (name.as_str(), bytes.as_slice()))).collect();
+    let last = base.and_then(|base| base.written.as_ref());
+    let parts = Parts { meta: &meta, content: &content, extra: &entries };
+    let mut written = kmusic::write_over(parts, last).map_err(|error| KitError::new(error.to_string()))?;
+    let bytes = written.take_bytes(KEPT);
+    let written = (!carried.is_empty()).then_some(written);
     // An audio file the song came with may be nearly as large as an entry can be, and one that cannot be
     // packed gets a little larger: rather no save than a file that does not open again.
-    if bytes.len() as u64 > MAX_ENTRY_BYTES && parts.extra.iter().any(|(_, bytes)| bytes.len() as u64 > MAX_FILE) {
+    if bytes.len() as u64 > MAX_ENTRY_BYTES && entries.iter().any(|(_, bytes)| bytes.len() as u64 > MAX_FILE) {
         kmusic::read(&bytes).map_err(|error| KitError::new(format!("the saved song would not open again: {error}")))?;
     }
     Ok(SavedFile { bytes, base: FileBase { version: kdm_state.version(), doc_id, extra, written } })

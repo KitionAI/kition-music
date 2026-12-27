@@ -1,0 +1,16 @@
+format: 1
+id: regressions/issue-unsaved-after-undo
+feature: music.history
+intent: >-
+  A song has something to save exactly while it is not what its file holds: an undo or a redo that comes
+  back to the file leaves nothing to save, and a save that failed is none. Before, a song undone to its file
+  asked to be saved.
+layer: gate
+dimension: data-safety
+source: { kind: synthetic, from: bindings/wasm/tests/contract.rs, license: owned }
+input: []
+steps:
+  - cargo-test: { package: kition-music-kit, test: contract, filter: a_song_that_is_what_its_file_holds_has_nothing_to_save }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-27"

@@ -8,7 +8,7 @@ use std::sync::{Arc, Mutex};
 
 use kition_kit::kdm::{ActorId, KdmState, ObjectId, Origin, UndoScope, Version};
 use kition_kit::outputs::Outputs;
-use kition_kit::session::{Damage, KitSession, KitSessionDocument, MemoryBlobs, history_scope};
+use kition_kit::session::{Damage, KitSession, KitSessionDocument, MemoryBlobs, SavedState, history_scope};
 use kition_kit::{KitCommand, KitDocument};
 use kition_music_kdm::SongModel;
 use kition_music_kdm::file::{self, Assets, FileBase};
@@ -45,7 +45,8 @@ pub struct MusicDocument {
     /// What the last `save` wrote, taken as the base by `mark_saved` once the host has stored it.
     saving: Mutex<Option<FileBase>>,
     revision: u64,
-    saved: u64,
+    /// Whether the file holds the song.
+    saved: SavedState,
     /// The picture of the song, with the revision it was drawn at.
     drawn: Mutex<Option<(u64, Arc<Arrangement>)>>,
     /// What the whole song measures, with the revision it was rendered at.
@@ -76,12 +77,12 @@ impl MusicDocument {
     fn attach(kdm_state: KdmState, base: Option<FileBase>, assets: Assets) -> Result<Self, String> {
         let session = KitSession::from_kdm_state(kdm_state, Box::new(MemoryBlobs::default()))?;
         Ok(Self {
+            saved: SavedState::opened(session.kdm_state()),
             shelf: recordings::Shelf::of(session.model(), assets, file::MAX_FILE),
             session,
             base,
             saving: Mutex::new(None),
             revision: 0,
-            saved: 0,
             drawn: Mutex::new(None),
             listened: Mutex::new(None),
             outputs: Outputs::default(),
@@ -103,8 +104,15 @@ impl MusicDocument {
     fn changed(&mut self, damage: &Damage) {
         if *damage != Damage::None {
             self.revision += 1;
+            self.saved.changed();
             self.shelf.keep(self.session.model());
         }
+    }
+
+    /// A step was taken back or made again, or another's change came in: the song may be what its file holds.
+    fn stepped(&mut self, damage: &Damage) {
+        self.changed(damage);
+        self.saved.stepped(self.session.kdm_state());
     }
 
     /// `file.inspect`: the song's structure, and which of its audio files are not there.
@@ -221,7 +229,7 @@ impl MusicDocument {
     fn take_back(&mut self, before: Before, scope: UndoScope) -> Result<(), String> {
         match self.session.cancel_undo_group() {
             Ok(damage) => {
-                self.changed(&damage);
+                self.stepped(&damage);
                 self.shelf.take_back(before.marks);
                 // The song is what it was, and its file with it.
                 self.revision = before.revision;
@@ -331,7 +339,7 @@ impl KitDocument for MusicDocument {
     }
 
     fn dirty(&self) -> bool {
-        self.revision != self.saved
+        self.saved.unsaved()
     }
 
     fn render(&self, x: f64, y: f64, scale: f64, width: u32, height: u32) -> Result<Vec<u8>, String> {
@@ -373,6 +381,7 @@ impl KitDocument for MusicDocument {
         name.map_or(Ok(()), check_name)?;
         let saved = file::save_package(self.session.kdm_state(), self.base.as_ref(), &self.shelf.carried())?;
         *self.saving.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some(saved.base);
+        self.saved.gave(self.session.kdm_state());
         Ok(saved.bytes)
     }
 
@@ -380,12 +389,13 @@ impl KitDocument for MusicDocument {
         if let Some(base) = self.saving.get_mut().unwrap_or_else(std::sync::PoisonError::into_inner).take() {
             self.base = Some(base);
         }
-        self.saved = self.revision;
+        self.saved.saved(self.session.kdm_state());
     }
 
     /// What the last save wrote is in no file of the song: it was a copy, or it could not be written.
     fn save_dropped(&mut self) {
         *self.saving.get_mut().unwrap_or_else(std::sync::PoisonError::into_inner) = None;
+        self.saved.dropped();
     }
 
     /// `music_check`: what is missing, silent or probably not meant, errors first.
@@ -431,6 +441,7 @@ impl KitDocument for MusicDocument {
         let steps = self.can_step(true) || self.can_step(false);
         self.shelf.read_again(self.session.model(), &fresh.shelf, steps);
         self.base.clone_from(&fresh.base);
+        self.saved.took_in(self.session.kdm_state(), true);
         *self.saving.get_mut().unwrap_or_else(std::sync::PoisonError::into_inner) = None;
         Ok(true)
     }
@@ -487,7 +498,7 @@ impl KitSessionDocument for MusicDocument {
 
     fn import_changes(&mut self, bytes: &[u8]) -> Result<Damage, String> {
         let damage = self.session.import_changes(bytes)?;
-        self.changed(&damage);
+        self.stepped(&damage);
         Ok(damage)
     }
 
@@ -513,13 +524,13 @@ impl KitSessionDocument for MusicDocument {
 
     fn undo_in(&mut self, scope: UndoScope) -> Result<(bool, Damage), String> {
         let (done, damage) = self.session.undo_in(scope)?;
-        self.changed(&damage);
+        self.stepped(&damage);
         Ok((done, damage))
     }
 
     fn redo_in(&mut self, scope: UndoScope) -> Result<(bool, Damage), String> {
         let (done, damage) = self.session.redo_in(scope)?;
-        self.changed(&damage);
+        self.stepped(&damage);
         Ok((done, damage))
     }
 }

@@ -25,6 +25,7 @@ Changes to Kition Music, newest first. A version is the `version` in `kit.json`.
 - `preset.list` of one `kind` tells `heardAfter` of the presets whose notes need time to sound, such as
   strings and pads: how long after its start a note has half the loudness it holds.
 - A damaged audio file is refused and never stops the editor.
+- Undo or Redo back to what the file holds leaves nothing to save.
 - Every channel of a recording is heard, but the low one of six and more. An export goes on until a one-shot
   is over, also through silence, for up to 30 seconds after the song.
 - `music.missing-recording` in `music_check`: a song whose audio file is not there, or is not the one it

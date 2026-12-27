@@ -142,7 +142,7 @@ features:
     status: has
     commands: [edit.undo, edit.redo]
     paths: ["bindings/wasm/src/state.rs", "bindings/wasm/src/lib.rs"]
-    cases: [music.history/scopes, music.history/one-command, regressions/issue-agent-step-offered]
+    cases: [music.history/scopes, music.history/one-command, regressions/issue-agent-step-offered, regressions/issue-unsaved-after-undo]
     since: "2026-12-22"
   - id: music.file
     title: "A song saves to the same bytes until it changes, and a damaged file is repaired or refused"

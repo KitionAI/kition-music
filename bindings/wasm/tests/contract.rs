@@ -112,6 +112,28 @@ fn a_song_saves_to_the_same_bytes_until_it_changes() {
     assert_eq!(doc.save(None).unwrap(), changed);
 }
 
+/// An undo or a redo back to what the file holds leaves nothing to save, and a save that failed is none.
+#[test]
+fn a_song_that_is_what_its_file_holds_has_nothing_to_save() {
+    let (mut doc, _) = song();
+    doc.save(None).unwrap();
+    doc.mark_saved();
+    run(&mut doc, "song.rename", json!({ "name": "Other" }));
+    assert!(doc.dirty());
+    run(&mut doc, "edit.undo", json!({}));
+    assert!(!doc.dirty(), "the file holds the song before");
+    run(&mut doc, "edit.redo", json!({}));
+    assert!(doc.dirty());
+    doc.save(None).unwrap();
+    doc.save_dropped();
+    assert!(doc.dirty(), "the name is in no file");
+    doc.save(None).unwrap();
+    doc.mark_saved();
+    assert!(!doc.dirty());
+    run(&mut doc, "edit.undo", json!({}));
+    assert!(doc.dirty(), "the file holds the other name");
+}
+
 /// Undo is by whose step it is: an agent's takes back only its own.
 #[test]
 fn undo_keeps_to_its_scope() {

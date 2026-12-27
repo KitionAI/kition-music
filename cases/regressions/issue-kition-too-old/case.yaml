@@ -1,0 +1,19 @@
+format: 1
+id: regressions/issue-kition-too-old
+feature: music.agent.guide
+intent: >-
+  The kit says which Kition is the oldest it works with, the one the README names, and the kit server refuses
+  an older one with that version. An older one does not know that a time is in beats: it gave an agent the
+  file's own units as quarter notes, and the README alone said so.
+layer: gate
+dimension: ai
+source:
+  kind: probe
+  from: "the kit's own manifest and README"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-music, filter: an_older_kition_is_told_which_one_the_kit_needs }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-26"

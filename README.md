@@ -73,7 +73,7 @@ it to an agent with the Kition SDK's
 [`kition` command line](https://github.com/KitionAI/kition-sdk/blob/main/docs/sdk/cli.md). The agent
 gets the `music_*` tools on a folder of songs; its guide, with examples to run as they are, is
 [agent/guide.md](agent/guide.md). It needs `kition` 0.2.12 or newer: an older one passes on the quarter
-notes an agent writes as the file's own units, ten thousand to a quarter note, and says nothing.
+notes an agent writes as the file's own units, 10,080 to a quarter note. The kit refuses it, and says so.
 
 ## Maturity
 

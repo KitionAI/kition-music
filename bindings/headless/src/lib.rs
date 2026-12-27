@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use kition_headless::{EmbeddedKdmState, FileIdentity, Headless, KitInfo};
+use kition_headless::{EmbeddedKdmState, FileIdentity, Headless, KitInfo, KitionVersion};
 use kition_kit::kdm::Schema;
 use kition_kit_server::{ErrorReason, RpcError};
 use kition_music_kdm::file;
@@ -10,6 +10,11 @@ use kition_music_kit::MusicDocument;
 
 /// The kit's manifest.
 pub const MANIFEST: &str = include_str!("../../../kit.json");
+
+/// The oldest Kition the kit works with: an older one does not know that a time of a song is in beats
+/// (`kdm.Beat`), and gives an agent the file's own units, 10,080 to a quarter note, as if they were quarter
+/// notes. It is refused when it starts the kit, with the version it needs. README.md says the same.
+pub const OLDEST_KITION: KitionVersion = [0, 2, 12];
 
 /// The recordings of the instruments that play some of their own, as the editor's page fetches them: which
 /// one, what they are, and their audio file.
@@ -66,5 +71,21 @@ pub fn info() -> Result<KitInfo, String> {
 
 /// The kit, serving songs, their object model and their identity.
 pub fn backend(kit: KitInfo) -> Headless<MusicDocument> {
-    Headless::with_kdm_state_port(kit).with_file_identity(FileIdentity::Embedded(Arc::new(MusicFiles)))
+    Headless::with_kdm_state_port(kit).with_file_identity(FileIdentity::Embedded(Arc::new(MusicFiles))).with_oldest_kition(OLDEST_KITION)
+}
+
+#[cfg(test)]
+mod tests {
+    use kition_kit_server::KitBackend;
+
+    use super::*;
+
+    /// The kit says it to the server that refuses an older one, and the README to who reads it.
+    #[test]
+    fn an_older_kition_is_told_which_one_the_kit_needs() {
+        assert_eq!(backend(info().unwrap()).oldest_kition(), Some(OLDEST_KITION));
+        let [major, minor, patch] = OLDEST_KITION;
+        let readme = include_str!("../../../README.md").split_whitespace().collect::<Vec<_>>().join(" ");
+        assert!(readme.contains(&format!("It needs `kition` {major}.{minor}.{patch} or newer")), "README.md names another version");
+    }
 }

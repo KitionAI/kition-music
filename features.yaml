@@ -18,7 +18,7 @@ features:
     priority: P0
     status: has
     paths: ["agent/guide.md"]
-    cases: [music.agent.guide/start-short, music.agent.guide/examples]
+    cases: [music.agent.guide/start-short, music.agent.guide/examples, regressions/issue-kition-too-old]
     since: "2026-12-22"
   - id: music.agent.one-way
     title: "An agent has one way to do each thing: what it reads it can write, and a write gives way to another's change"

@@ -15,7 +15,7 @@ use std::sync::Arc;
 use kition_kit::kdm::asset::{AssetRef, is_asset_hash, sha256_hex};
 use kition_kit::kdm::{ActorId, KDM_VERSION, KdmError, KdmState, Origin, Tx, Version};
 use kition_kit::session::{KitError, Result};
-use kition_music_kmusic::{self as kmusic, Container, MAX_ENTRY_BYTES, Meta};
+use kition_music_kmusic::{self as kmusic, Container, MAX_ENTRY_BYTES, Meta, Written};
 
 use crate::{KIT, root_id, schema};
 
@@ -40,12 +40,21 @@ pub struct FileBase {
     doc_id: String,
     /// Entries this build does not know, written back as they were.
     extra: Vec<(String, Vec<u8>)>,
+    /// The file itself, when a save wrote it and it carries audio files: the next save takes those that did
+    /// not change from it, packed as they are, instead of compressing minutes of sound again.
+    written: Option<Arc<Written>>,
 }
 
 impl FileBase {
     /// The KDM state's version the file holds.
     pub fn version(&self) -> &Version {
         &self.version
+    }
+
+    /// How many entries of the file the save that wrote it compressed: of its audio files those that are not
+    /// packed already and were not in the save before it. `None` when no save wrote it, or it carries none.
+    pub fn compressed(&self) -> Option<usize> {
+        self.written.as_ref().map(|written| written.compressed())
     }
 }
 
@@ -99,7 +108,7 @@ pub fn open_file(bytes: &[u8], actor: ActorId) -> Result<OpenedFile> {
     let repaired = repair_once(&mut kdm_state)?;
     kdm_state.take_changed();
     let (assets, extra) = apart(parts.extra);
-    Ok(OpenedFile { kdm_state, base: FileBase { version, doc_id, extra }, assets, repaired })
+    Ok(OpenedFile { kdm_state, base: FileBase { version, doc_id, extra, written: None }, assets, repaired })
 }
 
 /// The audio files among a file's other entries, and the entries this build does not know.
@@ -169,7 +178,8 @@ pub fn save_file(kdm_state: &KdmState, base: Option<&FileBase>) -> Result<SavedF
 /// [`save_file`] with those of `assets` in it that the song's recordings name.
 pub fn save_package(kdm_state: &KdmState, base: Option<&FileBase>, assets: &Assets) -> Result<SavedFile> {
     let doc_id = kdm_state.doc_id().to_string();
-    let extra = base.filter(|base| base.doc_id == doc_id).map(|base| base.extra.clone()).unwrap_or_default();
+    let base = base.filter(|base| base.doc_id == doc_id);
+    let extra = base.map(|base| base.extra.clone()).unwrap_or_default();
     let named = if assets.is_empty() { BTreeSet::new() } else { named_assets(kdm_state)? };
     let carried = assets.iter().filter(|(hash, _)| named.contains(*hash)).map(|(hash, bytes)| (format!("{ASSETS}{hash}"), bytes.to_vec()));
     let parts = Container {
@@ -183,11 +193,14 @@ pub fn save_package(kdm_state: &KdmState, base: Option<&FileBase>, assets: &Asse
         content: kdm_state.content_snapshot()?,
         extra: carried.chain(extra.iter().cloned()).collect(),
     };
-    let bytes = kmusic::write(&parts).map_err(|error| KitError::new(error.to_string()))?;
+    let last = base.and_then(|base| base.written.as_deref());
+    let written = kmusic::write_over(&parts, last).map_err(|error| KitError::new(error.to_string()))?;
+    let (bytes, written) =
+        if parts.extra.len() > extra.len() { (written.bytes().to_vec(), Some(Arc::new(written))) } else { (written.into_bytes(), None) };
     // An audio file the song came with may be nearly as large as an entry can be, and one that cannot be
     // packed gets a little larger: rather no save than a file that does not open again.
     if bytes.len() as u64 > MAX_ENTRY_BYTES && parts.extra.iter().any(|(_, bytes)| bytes.len() as u64 > MAX_FILE) {
         kmusic::read(&bytes).map_err(|error| KitError::new(format!("the saved song would not open again: {error}")))?;
     }
-    Ok(SavedFile { bytes, base: FileBase { version: kdm_state.version(), doc_id, extra } })
+    Ok(SavedFile { bytes, base: FileBase { version: kdm_state.version(), doc_id, extra, written } })
 }

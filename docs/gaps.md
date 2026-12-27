@@ -38,7 +38,8 @@ Every known shortfall of Kition Music, from the feature catalogue. Update the fe
 - **`song.fit` does not try every way of a very fine song:** with several sections of very short phrases there
   are billions. It then finds one that is as long as asked, but perhaps not the one with the fewest changes.
 - **Recordings are held decoded:** an hour of them, the most a song has, takes about 1.4 GB of the engine's
-  memory at 48 kHz, beside what the player holds of those that are played.
+  memory at 48 kHz, beside what the player holds of those that are played. A song whose file carries them
+  has its last saved file in memory too, so that the next save compresses only what is new.
 - **An audio file an agent adds in an open editor goes through the engine:** it gives the file's bytes, or a
   path the host lends; the editor then has the host keep them. It does not name a file attached to the
   conversation, which the published editor SDK cannot do yet. Its bytes stay in the song's file as well.

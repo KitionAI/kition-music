@@ -383,6 +383,11 @@ impl KitDocument for MusicDocument {
         self.saved = self.revision;
     }
 
+    /// What the last save wrote is in no file of the song: it was a copy, or it could not be written.
+    fn save_dropped(&mut self) {
+        *self.saving.get_mut().unwrap_or_else(std::sync::PoisonError::into_inner) = None;
+    }
+
     /// `music_check`: what is missing, silent or probably not meant, errors first.
     fn check(&self) -> Vec<kition_kit::diagnostics::Diagnostic> {
         let mut found = kition_music_check::check(self.model());

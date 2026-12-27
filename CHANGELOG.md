@@ -81,3 +81,5 @@ Changes to Kition Music, newest first. A version is the `version` in `kit.json`.
   acoustic drums the standard kit. The recorded ones were written as a synthesizer lead and the acoustic drums
   as a melody. A file of another program is played by what sounds nearest: strings by the strings, a flute by
   the flute, guitars by the guitar.
+- Saving a song with recordings compresses only the audio files that are new since the last save, and packed
+  ones, such as an MP3, not at all. The first save after a song is opened still compresses the others.

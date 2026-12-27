@@ -76,6 +76,18 @@ fn a_file_carries_its_recordings() {
     assert_eq!(open_file(&replace_kdm_state(&saved.bytes, &other).unwrap(), ActorId::random()).unwrap().assets, opened.assets);
 }
 
+/// An audio file that is packed already, as an MP3 is, is written as it is; a WAV file is compressed.
+#[test]
+fn a_packed_recording_is_not_packed_once_more() {
+    for (start, compressed) in [(&b"ID3\x04\0"[..], 0), (b"fLaC\0\0\0\x22", 0), (b"RIFF\x24\0\0\0WAVEfmt ", 1)] {
+        let sound = [start, &b"the same few samples ".repeat(500)].concat();
+        let saved = save_package(&recorded(&sound), None, &carrying(&[&sound])).unwrap();
+        assert_eq!(saved.base.compressed(), Some(compressed), "{start:?}");
+        assert_eq!(saved.bytes.len() > sound.len(), compressed == 0, "{start:?}");
+        assert_eq!(open_file(&saved.bytes, ActorId::random()).unwrap().assets, carrying(&[&sound]));
+    }
+}
+
 /// Bytes that are not those of their name are not the recording's: they are left out, and the song opens.
 #[test]
 fn a_damaged_recording_is_a_missing_one() {

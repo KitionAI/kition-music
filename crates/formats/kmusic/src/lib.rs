@@ -15,7 +15,7 @@
 //! The reader refuses, opening nothing and never panicking, by name: `not-music`, `damaged` and
 //! `newer-version`.
 
-pub use kition_container::{Container, ContainerError, Format, MAX_ENTRY_BYTES, MAX_TOTAL_BYTES, Meta};
+pub use kition_container::{Container, ContainerError, Format, MAX_ENTRY_BYTES, MAX_TOTAL_BYTES, Meta, Written};
 
 /// The file's media type (its stored `mimetype` entry).
 pub const MIME: &str = "application/vnd.kition.music+zip";
@@ -32,4 +32,10 @@ pub fn read(bytes: &[u8]) -> Result<Container, ContainerError> {
 /// Writes a `.kmusic` file. The same parts give the same bytes (no entry carries a time).
 pub fn write(container: &Container) -> Result<Vec<u8>, ContainerError> {
     MUSIC.write(container)
+}
+
+/// [`write`], for a song that is saved more than once while it is open. `last` is what its last save wrote:
+/// the audio files that did not change are taken from it as they are packed there. The bytes are the same.
+pub fn write_over(container: &Container, last: Option<&Written>) -> Result<Written, ContainerError> {
+    MUSIC.write_over(container, last)
 }

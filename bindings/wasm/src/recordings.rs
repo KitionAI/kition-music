@@ -913,6 +913,42 @@ mod tests {
         doc.shelf.files.contains_key(&sha256_hex(&file(level)))
     }
 
+    /// While a song is open, a save compresses the audio files the last save did not write and no others: one
+    /// that did not change costs it no more than a copy, however long it sounds. The file is the same bytes as
+    /// one that is written whole.
+    #[test]
+    fn a_save_compresses_no_recording_again() {
+        /// Saves as a host does, and answers how many files that compressed.
+        fn save(doc: &mut MusicDocument) -> (Vec<u8>, Option<usize>) {
+            let bytes = doc.save(None).unwrap();
+            doc.mark_saved();
+            (bytes, doc.base.as_ref().unwrap().compressed())
+        }
+        /// The bytes of the same song written by one that has not saved it before.
+        fn anew(bytes: &[u8]) -> Vec<u8> {
+            MusicDocument::open("Tune.kmusic", bytes).unwrap().save(None).unwrap()
+        }
+        let mut doc = new();
+        assert_eq!(save(&mut doc).1, None, "a song without audio files");
+        let (one, _) = (add_whole(&mut doc, 1), add_whole(&mut doc, 2));
+        assert_eq!(save(&mut doc).1, Some(2), "the first save with them");
+        for name in ["Storm", "Rain"] {
+            doc.execute("song.rename", json!({ "name": name })).unwrap();
+            let (bytes, compressed) = save(&mut doc);
+            assert_eq!(compressed, Some(0), "only the name is another");
+            assert_eq!(bytes, anew(&bytes));
+        }
+        doc.execute("edit.delete", json!({ "ids": [one] })).unwrap();
+        add_whole(&mut doc, 3);
+        let (bytes, compressed) = save(&mut doc);
+        assert_eq!(compressed, Some(1), "one is gone and one is new");
+        assert_eq!(bytes, anew(&bytes));
+        // How the files of a song that was opened are packed is not known: its first save packs them.
+        let mut doc = MusicDocument::open("Tune.kmusic", &bytes).unwrap();
+        assert_eq!(save(&mut doc), (bytes.clone(), Some(2)));
+        assert_eq!(save(&mut doc), (bytes, Some(0)));
+    }
+
     /// The most a file may have is for files that are added. One a song came with is kept, plays and is saved
     /// again however large it is, and the same file is taken again; tried with a most that is less than any.
     #[test]

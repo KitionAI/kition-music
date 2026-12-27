@@ -1,0 +1,21 @@
+format: 1
+id: regressions/issue-midi-drums-not-in-the-kit
+feature: music.midi
+intent: >-
+  Every drum of a MIDI file that one of the two kits has is heard, at its pitch and time: what the kit of its
+  track has no sound for is on a track of its own for the other kit. A drum track is played by the recorded
+  kit, which has sixteen drums, and the second kick, the bright snare, the clap and the congas of such a file
+  were silent.
+layer: gate
+dimension: conversion
+source:
+  kind: synthetic
+  from: "a MIDI file written by the test"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-music, test: instruments, filter: every_drum_of_a_midi_file_is_heard }
+  - cargo-test: { package: kition-music-model, test: play, filter: a_drum_the_kit_has_none_for_goes_to_the_other_kit }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-26"

@@ -4,7 +4,9 @@ feature: music.midi
 intent: >-
   In a MIDI file every instrument asks for the General MIDI sound that is nearest to it, the acoustic
   drums on the drum channel, and comes back from it as itself; a file of another program is played by the
-  instruments that sound nearest to what it asks for. The recorded instruments were written as a
+  instruments that sound nearest to what it asks for. Notes that sound together, also when they start a
+  little apart or one lasts on under the next, are no line for a flute or a fiddle. Two drum kits, and more
+  tracks than there are channels, keep their own sounds in a player of all tracks at once. The recorded instruments were written as a
   synthesizer lead, the acoustic drums as a melody, and strings, flutes and guitars were read as a
   synthesizer.
 layer: gate
@@ -17,6 +19,8 @@ input: []
 steps:
   - cargo-test: { package: kition-music-model, test: play, filter: every_instrument_comes_back_from_a_midi_file }
   - cargo-test: { package: kition-music-model, test: play, filter: a_program_is_played_by_what_is_near_it }
+  - cargo-test: { package: kition-music-model, test: play, filter: notes_that_sound_together_are_no_line }
+  - cargo-test: { package: kition-music-model, test: play, filter: every_track_of_a_file_keeps_its_sound_in_a_player }
 expected:
   - { actual: "out:cargo-test", compare: exit, value: 0 }
 since: "2026-12-26"

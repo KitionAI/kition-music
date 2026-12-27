@@ -1,8 +1,11 @@
 //! A song to and from a Standard MIDI file: `file.export` and `file.import` of `.mid`.
 
+use std::borrow::Cow;
+
+use kition_kit::kdm::tick::TICKS_PER_SECOND;
 use kition_media_music::midi::{MidiNote, MidiSong, MidiTrack};
 use kition_media_music::synth::instrument_info;
-use kition_music_kdm::{Beat, MAX_BEATS, Meter, MusicMap, SongModel, Tempo, TrackKind, root_id, stored_map, types};
+use kition_music_kdm::{Beat, CHORD, MAX_BEATS, Meter, MusicMap, SongModel, Tempo, TrackKind, root_id, stored_map, types};
 use serde_json::{Value, json};
 
 use crate::Edit;
@@ -36,6 +39,8 @@ const PROGRAMS: [Programs; 9] = [
     // With all that is blown like it, from the piccolo to the ocarina.
     ("flute", 73, &[(72, 79)]),
 ];
+/// The most characters a track's name has.
+const MAX_NAME: usize = 200;
 /// Any other: a saw lead.
 const LEAD: u8 = 81;
 
@@ -48,14 +53,71 @@ fn programs(drums: bool) -> &'static [Programs] {
     if drums { &KITS } else { &PROGRAMS }
 }
 
-/// The instrument that plays a track of a file.
-fn instrument_of(track: &MidiTrack) -> &'static str {
+/// How long, in seconds, a note lasts on under the next in an ordinary slur, and no longer: a hand lets go
+/// of a key well within a tenth of a second after the next is down, and so do the programs that write one.
+const SLUR: f64 = 0.1;
+
+/// Whether notes of a track sound together, at the times `map` gives them: they start as one, or one lasts
+/// on under a later one for longer than a slur.
+fn has_chords(track: &MidiTrack, map: &MusicMap) -> bool {
+    let Ok(timing) = map.timing() else { return false };
+    let second = |at: u64| {
+        let tick = i64::try_from(at).ok().and_then(|at| timing.tick_at(Beat::new(at).ok()?).ok());
+        tick.map_or(f64::INFINITY, |tick| tick.ticks() as f64 / TICKS_PER_SECOND as f64)
+    };
+    let (mut last, mut held) = (f64::NEG_INFINITY, f64::NEG_INFINITY);
+    track.notes.iter().any(|note| {
+        let (start, end) = (second(note.start), second(note.start + note.duration));
+        let together = start - last < CHORD || held.min(end) - start > SLUR;
+        (last, held) = (start, held.max(end));
+        together
+    })
+}
+
+/// The instrument whose sound is nearest to what a track of a file asks for.
+fn nearest(track: &MidiTrack) -> Option<&'static str> {
     let program = track.program.unwrap_or(0);
     let near = programs(track.drums).iter().find(|(.., near)| near.iter().any(|&(first, last)| (first..=last).contains(&program)));
+    near.map(|(kind, ..)| *kind)
+}
+
+/// The instrument that plays a track of a file, whose notes are at the times of `map`.
+fn instrument_of(track: &MidiTrack, map: &MusicMap) -> &'static str {
     // The flute and the fiddle play one note at a time: what has chords stays whole on the synthesizer.
-    let chords = || track.notes.windows(2).any(|notes| matches!(notes, [one, two] if one.start == two.start));
     let alone = |kind: &str| instrument_info(kind).is_some_and(|info| info.voices == 1);
-    near.map(|(kind, ..)| *kind).filter(|kind| !(alone(kind) && chords())).unwrap_or("subtractive")
+    nearest(track).filter(|kind| !(alone(kind) && has_chords(track, map))).unwrap_or("subtractive")
+}
+
+/// A track of a file as the instruments here can play it. Neither drum kit has every sound a file may ask
+/// for: the notes that the kit of a drum track has none for and the other kit has are a track for that one,
+/// at their own pitches and times.
+fn playable(track: &MidiTrack) -> Vec<Cow<'_, MidiTrack>> {
+    let whole = |track| vec![Cow::Borrowed(track)];
+    let Some(own) = nearest(track).filter(|_| track.drums) else { return whole(track) };
+    let Some((other, program, _)) = KITS.iter().find(|(kind, ..)| *kind != own) else { return whole(track) };
+    let has = |kind: &str, note: &MidiNote| instrument_info(kind).is_some_and(|info| info.pitches.contains(note.pitch));
+    let (others, owns): (Vec<MidiNote>, Vec<MidiNote>) = track.notes.iter().copied().partition(|note| !has(own, note) && has(other, note));
+    if others.is_empty() {
+        return whole(track);
+    }
+    let program = Some(*program);
+    if !owns.iter().any(|note| has(own, note)) {
+        return vec![Cow::Owned(MidiTrack { program, ..track.clone() })];
+    }
+    let part = |name: String, program, notes| Cow::Owned(MidiTrack { name, program, notes, drums: true, volume: track.volume, pan: track.pan });
+    vec![part(name_of(track, MAX_NAME), track.program, owns), part(name_of(track, MAX_NAME - 2) + " 2", program, others)]
+}
+
+/// What a track of a file is called in the song, in at most `most` characters.
+fn name_of(track: &MidiTrack, most: usize) -> String {
+    let name = if !track.name.trim().is_empty() {
+        &track.name
+    } else if track.drums {
+        "Drums"
+    } else {
+        "Track"
+    };
+    name.chars().take(most).collect()
 }
 
 const MAJORS: [&str; 15] = ["b", "gFlat", "dFlat", "aFlat", "eFlat", "bFlat", "f", "c", "g", "d", "a", "e", "b", "fSharp", "cSharp"];
@@ -127,12 +189,12 @@ pub fn import(edit: &mut Edit<'_, '_>, file: &MidiSong, map: Option<bool>) -> Re
     if end > MAX_BEATS as u64 {
         return Err(invalid("the file is longer than 65536 quarter notes, the most a song has"));
     }
-    let playing: Vec<&MidiTrack> = file.tracks.iter().filter(|track| !track.notes.is_empty()).collect();
+    let playing: Vec<Cow<'_, MidiTrack>> = file.tracks.iter().filter(|track| !track.notes.is_empty()).flat_map(playable).collect();
     if playing.is_empty() {
         return Err(invalid("the file has no notes"));
     }
     if model.tracks.len() + playing.len() > MAX_TRACKS || model.patterns().len() + playing.len() > MAX_PATTERNS {
-        return Err(invalid(format!("the file has {} tracks: a song has at most {MAX_TRACKS}", playing.len())));
+        return Err(invalid(format!("the file comes to {} tracks: a song has at most {MAX_TRACKS}", playing.len())));
     }
     if let Some(track) = playing.iter().find(|track| track.notes.len() > MAX_NOTES_IN_PATTERN) {
         return Err(invalid(format!(
@@ -162,7 +224,7 @@ pub fn import(edit: &mut Edit<'_, '_>, file: &MidiSong, map: Option<bool>) -> Re
         }
     }
     let mut tracks = Vec::new();
-    for track in playing {
+    for track in &playing {
         tracks.push(add_track(edit, track, &now)?);
     }
     Ok(json!({ "tracks": tracks, "sections": sections }))
@@ -214,8 +276,7 @@ fn add_sections(edit: &mut Edit<'_, '_>, file: &MidiSong, map: &MusicMap, end: i
 }
 
 fn add_track(edit: &mut Edit<'_, '_>, track: &MidiTrack, map: &MusicMap) -> Result<Value> {
-    let name: String = track.name.chars().take(200).collect();
-    let name = if name.trim().is_empty() { if track.drums { "Drums" } else { "Track" }.to_owned() } else { name };
+    let name = name_of(track, MAX_NAME);
     let volume = track.volume.map_or(0.0, |volume| (40.0 * (f64::from(volume) / 127.0).log10()).max(DB.0));
     let pan = track.pan.map_or(0.0, |pan| ((f64::from(pan) - 64.0) / 63.0).clamp(-1.0, 1.0));
     // The pattern goes from the bar the track begins in to the end of the one it ends in.
@@ -229,7 +290,7 @@ fn add_track(edit: &mut Edit<'_, '_>, track: &MidiTrack, map: &MusicMap) -> Resu
         let fields = json!({ "start": note.start as i64 - start, "duration": note.duration, "pitch": note.pitch, "velocity": (velocity * 1_000.0).round() / 1_000.0 });
         edit.add(&pattern, "notes", types::NOTE, fields, Some(at))?;
     }
-    let instrument = edit.tx.create(types::INSTRUMENT, kition_music_kdm::fields(json!({ "kind": instrument_of(track) })))?;
+    let instrument = edit.tx.create(types::INSTRUMENT, kition_music_kdm::fields(json!({ "kind": instrument_of(track, map) })))?;
     let round = |value: f64| (value * 100.0).round() / 100.0;
     let fields = json!({ "name": name, "kind": "instrument", "volume": round(volume), "pan": round(pan), "instrument": instrument.as_str() });
     let master = edit.tx.list_items(&root_id(), "tracks")?.len().saturating_sub(1);

@@ -285,7 +285,7 @@ fn kinds(song: &MidiSong) -> Vec<String> {
 #[test]
 fn every_instrument_comes_back_from_a_midi_file() {
     let mut bench = empty();
-    let pattern = bench.run("pattern.add", json!({ "name": "Hit", "duration": BAR, "notes": [{ "start": 0, "duration": QUARTER, "pitch": 62 }] }));
+    let pattern = bench.run("pattern.add", json!({ "name": "Hit", "duration": BAR, "notes": [{ "start": 0, "duration": QUARTER, "pitch": 38 }] }));
     let own: Vec<&str> = instruments().map(|info| info.id).filter(|id| *id != "sampler").collect();
     assert!(own.len() >= 12, "{own:?}");
     for kind in &own {
@@ -314,8 +314,9 @@ fn a_program_is_played_by_what_is_near_it() {
         program,
         volume: None,
         pan: None,
-        notes: starts.iter().map(|&start| MidiNote { start, duration: 10, pitch: 62, velocity: 100 }).collect(),
+        notes: starts.iter().map(|&start| MidiNote { start, duration: QUARTER as u64, pitch: 38, velocity: 100 }).collect(),
     };
+    let next = QUARTER as u64;
     let near: &[(&str, &[u8])] = &[
         ("piano", &[0, 1, 2, 3]),
         ("electricPiano", &[4, 5, 6, 7, 8, 11, 12, 14]),
@@ -332,7 +333,7 @@ fn a_program_is_played_by_what_is_near_it() {
     let mut song = MidiSong { meters: vec![(0, 4, 4)], tempos: vec![(0, 500_000)], ..MidiSong::default() };
     let mut wanted = Vec::new();
     for (kind, programs) in near {
-        song.tracks.extend(programs.iter().map(|&program| track(false, Some(program), &[0, 10])));
+        song.tracks.extend(programs.iter().map(|&program| track(false, Some(program), &[0, next])));
         wanted.extend(programs.iter().map(|_| *kind));
     }
     // One that does not say is a piano, as in every other program.
@@ -345,7 +346,7 @@ fn a_program_is_played_by_what_is_near_it() {
         wanted.push(kind);
     }
     // The flute and the fiddle here play one note at a time, a section of flutes does not.
-    song.tracks.extend([track(false, Some(73), &[0, 0]), track(false, Some(110), &[0, 10, 10]), track(false, Some(48), &[0, 0])]);
+    song.tracks.extend([track(false, Some(73), &[0, 0]), track(false, Some(110), &[0, next, next]), track(false, Some(48), &[0, 0])]);
     wanted.extend(["subtractive", "subtractive", "strings"]);
     assert_eq!(kinds(&song), wanted);
 }
@@ -375,4 +376,172 @@ fn an_import_that_does_not_fit_is_refused() {
     assert!(error.contains("tempos: false"), "{error}");
     assert!(import(&mut bench, &file(&[]), None).unwrap_err().contains("no notes"));
     assert!(import(&mut bench, &file(&[(70_000 * quarter, quarter)]), None).unwrap_err().contains("65536"));
+}
+
+/// A flute and a fiddle play a line, also one with slurs, and not what sounds together, whether it is written
+/// to start as one or a little apart, as it is played by hand. It is the time that says which it is.
+#[test]
+fn notes_that_sound_together_are_no_line() {
+    /// Units a thousandth of a second has at 120 quarter notes a minute.
+    const MS: u64 = QUARTER as u64 / 500;
+    let track = |program: u8, notes: &[(u64, u64)]| MidiTrack {
+        name: "Part".into(),
+        program: Some(program),
+        notes: notes.iter().map(|&(start, end)| MidiNote { start: start * MS, duration: (end - start) * MS, pitch: 72, velocity: 100 }).collect(),
+        ..MidiTrack::default()
+    };
+    let song = |micros: u32, notes: &[(u64, u64)]| MidiSong {
+        meters: vec![(0, 4, 4)],
+        tempos: vec![(0, micros)],
+        tracks: vec![track(73, notes), track(110, notes)],
+        ..MidiSong::default()
+    };
+    let line = ["flute", "fiddle"];
+    let chords = ["subtractive"; 2];
+    for (kinds_of, notes) in [
+        (line, &[(0, 500), (500, 1_000), (1_000, 1_500)][..]),
+        // Slurred, by hand and by a program that makes each note a little longer.
+        (line, &[(0, 540), (500, 1_080), (1_000, 1_500)]),
+        // Quick, and short.
+        (line, &[(0, 45), (50, 95), (100, 145)]),
+        (chords, &[(0, 500), (0, 500)]),
+        // Two keys that a hand puts down as one.
+        (chords, &[(0, 500), (12, 500)]),
+        (chords, &[(0, 25), (28, 60)]),
+        // Two that start apart and sound on together, at once or under a line.
+        (chords, &[(0, 800), (500, 1_000)]),
+        (chords, &[(0, 2_000), (500, 510), (1_000, 1_500)]),
+    ] {
+        assert_eq!(kinds(&song(500_000, notes)), kinds_of, "{notes:?}");
+    }
+    // They sound together for a fifth of a second at this tempo, and for less than a tenth at 300.
+    let notes = [(0, 700), (500, 1_000)];
+    assert_eq!(kinds(&song(500_000, &notes)), chords);
+    assert_eq!(kinds(&song(200_000, &notes)), line);
+    // Where the song keeps its own tempo, the notes are at its times.
+    let mut bench = empty();
+    bench.run("song.setTempo", json!({ "tempos": [{ "start": 0, "bpm": 300 }] }));
+    import(&mut bench, &song(500_000, &notes), Some(false)).unwrap();
+    let own: Vec<&str> = bench.model.tracks.iter().filter_map(|track| Some(track.instrument.as_ref()?.kind.as_str())).collect();
+    assert_eq!(own, line);
+}
+
+/// A drum track of a file: its notes stay at their pitches and times, on the kit it asks for or, where that has
+/// no such drum, on the other one.
+#[test]
+fn a_drum_the_kit_has_none_for_goes_to_the_other_kit() {
+    let notes = |pitches: &[u8]| -> Vec<MidiNote> {
+        (0..).zip(pitches).map(|(at, &pitch)| MidiNote { start: at * QUARTER as u64, duration: 1_000, pitch, velocity: 100 }).collect()
+    };
+    let song = |name: &str, program: Option<u8>, pitches: &[u8]| {
+        let track = MidiTrack { name: name.into(), drums: true, program, volume: Some(90), pan: Some(40), notes: notes(pitches) };
+        MidiSong { tempos: vec![(0, 500_000)], meters: vec![(0, 4, 4)], tracks: vec![track], ..MidiSong::default() }
+    };
+    type Tracks = Vec<(String, String, Vec<(i64, u8)>)>;
+    let tracks = |song: &MidiSong| -> Tracks {
+        let mut bench = empty();
+        let answer = import(&mut bench, song, None).unwrap();
+        let own: Vec<_> = bench.model.tracks.iter().filter(|track| track.kind == kition_music_kdm::TrackKind::Instrument).collect();
+        assert_eq!(answer["tracks"].as_array().unwrap().len(), own.len());
+        assert!(own.iter().all(|track| (track.volume, track.pan) == (own[0].volume, own[0].pan)));
+        own.iter()
+            .map(|track| {
+                let heard = play::played(&bench.model, track).unwrap().iter().map(|note| (note.start, note.pitch)).collect();
+                (track.name.clone(), track.instrument.as_ref().unwrap().kind.clone(), heard)
+            })
+            .collect()
+    };
+    let track = |name: &str, kind: &str, notes: &[(i64, u8)]| {
+        (name.to_owned(), kind.to_owned(), notes.iter().map(|&(at, pitch)| (at * QUARTER, pitch)).collect::<Vec<_>>())
+    };
+    // The kick, a clap, the snare, a conga; the second kick of the map, which only the synthesized kit has.
+    assert_eq!(
+        tracks(&song("Kit", None, &[36, 39, 38, 62, 35])),
+        [track("Kit", "acousticDrums", &[(0, 36), (2, 38)]), track("Kit 2", "drums", &[(1, 39), (3, 62), (4, 35)])]
+    );
+    // Only the recorded kit has a shaker.
+    assert_eq!(tracks(&song("", Some(24), &[36, 82])), [track("Drums", "drums", &[(0, 36)]), track("Drums 2", "acousticDrums", &[(1, 82)])]);
+    // Nothing for the kit it asks for: one track. What neither kit has (a timbale) stays where it was.
+    assert_eq!(tracks(&song("Congas", None, &[62, 63])), [track("Congas", "drums", &[(0, 62), (1, 63)])]);
+    assert_eq!(tracks(&song("Kit", None, &[36, 65])), [track("Kit", "acousticDrums", &[(0, 36), (1, 65)])]);
+    assert_eq!(tracks(&song("Kit", None, &[36, 42, 46])).len(), 1);
+}
+
+/// A player takes the messages of all tracks of a file together, by their times: what a channel is set to
+/// holds for every track on it. Two drum kits and more tracks than channels keep their own sounds.
+#[test]
+fn every_track_of_a_file_keeps_its_sound_in_a_player() {
+    let mut bench = empty();
+    let mut wanted = Vec::new();
+    let kinds: Vec<&str> =
+        ["acousticDrums", "drums", "acousticDrums"].into_iter().chain((0..20).map(|at| ["piano", "bass", "flute"][at % 3])).collect();
+    for (at, kind) in (0u8..).zip(kinds) {
+        // A pitch of its own for each, and a place of its own from left to right.
+        let pitch = 36 + at;
+        let notes = json!([{ "start": 0, "duration": QUARTER, "pitch": pitch }]);
+        let pattern = bench.run("pattern.add", json!({ "name": "Hit", "duration": BAR, "notes": notes }))["id"].clone();
+        let pan = f64::from(at) / 23.0;
+        let track = bench.run("track.add", json!({ "name": kind, "pan": pan, "instrument": { "kind": kind } }))["id"].clone();
+        bench.run("clip.add", json!({ "track": track, "pattern": pattern, "start": 0, "duration": BAR }));
+        let program =
+            [("acousticDrums", 0), ("drums", 24), ("piano", 0), ("bass", 38), ("flute", 73)].iter().find(|(own, _)| *own == kind).unwrap().1;
+        wanted.push((pitch, kind.to_lowercase().contains("drums"), program, (64.0 + pan * 63.0).round() as u8));
+    }
+    let mut heard = heard_in_a_player(&midi::export(&bench.model).unwrap().write());
+    heard.sort_unstable();
+    assert_eq!(heard, wanted);
+}
+
+/// The notes a player starts: the pitch, whether it is on the percussion channel, and the program and the pan
+/// of the port and channel it is on, once the messages of all tracks are put in one line.
+fn heard_in_a_player(file: &[u8]) -> Vec<(u8, bool, u8, u8)> {
+    let mut messages = Vec::new();
+    let mut at = 14;
+    while at < file.len() {
+        assert_eq!(&file[at..at + 4], b"MTrk");
+        let end = at + 8 + u32::from_be_bytes(file[at + 4..at + 8].try_into().unwrap()) as usize;
+        at += 8;
+        let number = |at: &mut usize| {
+            let mut value = 0u64;
+            loop {
+                value = value << 7 | u64::from(file[*at] & 0x7F);
+                *at += 1;
+                if file[*at - 1] < 0x80 {
+                    return value;
+                }
+            }
+        };
+        let (mut now, mut port) = (0, 0);
+        while at < end {
+            now += number(&mut at);
+            let status = file[at];
+            if status == 0xFF {
+                let kind = file[at + 1];
+                at += 2;
+                let long = number(&mut at) as usize;
+                if kind == 0x21 {
+                    port = file[at];
+                }
+                at += long;
+                continue;
+            }
+            let long = if matches!(status >> 4, 0xC | 0xD) { 2 } else { 3 };
+            messages.push((now, port, file[at..at + long].to_vec()));
+            at += long;
+        }
+    }
+    messages.sort_by_key(|(now, ..)| *now);
+    let mut channels = std::collections::HashMap::<(u8, u8), (u8, u8)>::new();
+    let mut heard = Vec::new();
+    for (_, port, message) in messages {
+        let channel = message[0] & 0x0F;
+        let set = channels.entry((port, channel)).or_insert((0, 64));
+        match (message[0] >> 4, message[1]) {
+            (0xC, program) => set.0 = program,
+            (0xB, 10) => set.1 = message[2],
+            (0x9, pitch) => heard.push((pitch, channel == 9, set.0, set.1)),
+            _ => {}
+        }
+    }
+    heard
 }

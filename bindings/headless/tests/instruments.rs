@@ -2,6 +2,8 @@
 //! each instrument sounds on the pitches it is made for.
 #![allow(clippy::unwrap_used, clippy::panic, clippy::indexing_slicing)]
 
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
 use kition_kit::KitDocument;
 use kition_kit::kdm::tick::TICKS_PER_SECOND;
 use kition_music_kit::MusicDocument;
@@ -73,4 +75,31 @@ fn a_song_of_them_all_is_exported() {
     let wav = doc.export("wav", &json!({ "bitDepth": 24 })).unwrap();
     assert!(wav.len() > 48_000 * 6 * 2, "two seconds and what rings on");
     assert_eq!(doc.missing_instruments(), json!([]));
+}
+
+/// Drums of a MIDI file that the recorded kit has no sound for are heard: the second kick, the clap and the
+/// conga of the General MIDI map, each at its time.
+#[test]
+fn every_drum_of_a_midi_file_is_heard() {
+    kition_music::give_instruments().unwrap();
+    let mut doc = MusicDocument::create("Tune.kmusic", 0, 0).unwrap();
+    let pitches = [36, 35, 39, 62, 41, 38];
+    // One every two seconds, a bar of four quarter notes at 120 a minute; a quarter note has 24 ticks.
+    let mut track: Vec<u8> =
+        pitches.iter().enumerate().flat_map(|(at, &pitch)| [if at == 0 { 0 } else { 72 }, 0x99, pitch, 100, 24, 0x89, pitch, 0]).collect();
+    track.extend([0, 0xFF, 0x2F, 0]);
+    let file = [&b"MThd\0\0\0\x06\0\0\0\x01\0\x18MTrk"[..], &(track.len() as u32).to_be_bytes(), &track].concat();
+    run(&mut doc, "file.import", json!({ "base64": STANDARD.encode(file) }));
+    let mut peak = |start: i64| {
+        let heard = run(&mut doc, "song.measure", json!({ "start": start, "duration": TICKS_PER_SECOND / 4 }));
+        heard["truePeak"].as_f64().unwrap_or(-99.0)
+    };
+    for (at, pitch) in (0..).zip(pitches) {
+        let start = 2 * at * TICKS_PER_SECOND;
+        let struck = peak(start);
+        assert!((-40.0..0.0).contains(&struck), "{pitch}: {struck} dB");
+        // It is this drum, and not what rings on from the one before it.
+        let before = if at == 0 { -99.0 } else { peak(start - TICKS_PER_SECOND / 4) };
+        assert!(before < struck - 20.0, "{pitch}: {struck} dB after {before}");
+    }
 }

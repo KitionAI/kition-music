@@ -25,6 +25,10 @@ pub use kition_kit::kdm::beat::{BEATS_PER_QUARTER, Beat, MAX_BEATS};
 pub use kition_kit::kdm::music_map::{Meter, MusicMap, Tempo};
 pub use view::{Automation, Clip, Effect, Instrument, Key, Note, Pattern, Recording, Section, Send, Song, SongModel, Track, TrackKind};
 
+/// Notes that start within so many seconds of one another are meant to sound together: no player goes from
+/// one to the next as fast.
+pub const CHORD: f64 = 0.03;
+
 /// The kit id the schema names.
 pub const KIT: &str = "kit.music";
 

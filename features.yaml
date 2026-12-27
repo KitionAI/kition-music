@@ -159,7 +159,7 @@ features:
     status: has
     commands: [file.import, file.export]
     paths: ["crates/engine/model/src/midi.rs", "bindings/wasm/src/files.rs"]
-    cases: [music.midi/round-trip, music.midi/ramp, music.midi/time-kept, music.midi/not-midi, regressions/issue-midi-instruments]
+    cases: [music.midi/round-trip, music.midi/ramp, music.midi/time-kept, music.midi/not-midi, regressions/issue-midi-instruments, regressions/issue-midi-drums-not-in-the-kit]
     since: "2026-12-22"
   - id: music.picture
     title: "The song and a pattern are drawn"

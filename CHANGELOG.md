@@ -81,6 +81,12 @@ Changes to Kition Music, newest first. A version is the `version` in `kit.json`.
   acoustic drums the standard kit. The recorded ones were written as a synthesizer lead and the acoustic drums
   as a melody. A file of another program is played by what sounds nearest: strings by the strings, a flute by
   the flute, guitars by the guitar.
+- Every drum of a MIDI file is heard that one of the two kits has. What the kit of its track has no sound for is on
+  a track of its own for the other kit: the second kick, the clap and the congas were silent.
+- A flute or a fiddle of a MIDI file that plays chords is one synthesizer also when the notes of a chord start a
+  little apart, or one starts while another sounds on. Slurred notes stay a line.
+- Two drum kits, and more than fifteen other tracks, keep their own sounds, volumes and pans in a MIDI file: each
+  track then names the port it is on.
 - Saving a song with recordings compresses only the audio files that are new since the last save, and packed
   ones, such as an MP3, not at all. The first save after a song is opened still compresses the others. Up to 256 MB of
   the compressed files stay in memory for that, and nothing else of the saved file.

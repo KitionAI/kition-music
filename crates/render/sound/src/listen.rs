@@ -9,6 +9,7 @@ use kition_media_audio_dsp::ParamSpec;
 use kition_media_music::mixer::Tap;
 use kition_media_music::synth::{Instrument, Note, Sound, instrument_info};
 use kition_media_music::{Export, MakeInstrument, Part, Score, ScoreError, Sounds};
+use kition_music_kdm::CHORD;
 
 use crate::STEP;
 use crate::measure::{Measures, Meter};
@@ -79,7 +80,7 @@ pub fn listen_with(score: &Score, ask: &Ask, make: MakeInstrument, sounds: &Soun
         let inner = make(id, rate)?;
         let count = counts.get(nth.fetch_add(1, Relaxed))?.clone();
         let limit = instrument_info(id).map_or(usize::MAX, |info| info.voices);
-        let together = (rate * CHORD) as u64;
+        let together = (f64::from(rate) * CHORD) as u64;
         Some(Box::new(Counted { inner, limit, count, stretch: stretch.clone(), at: 0, together, last: None }))
     };
     let mut export = Export::with_sounds(score, &counted, sounds)?;
@@ -145,9 +146,6 @@ struct Count {
     most: AtomicUsize,
     stolen: AtomicUsize,
 }
-
-/// Notes that start within so many seconds of one another are meant to sound together.
-const CHORD: f32 = 0.03;
 
 /// An instrument, and how many of its notes sound in the stretch listened to.
 struct Counted {

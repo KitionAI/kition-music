@@ -10,7 +10,7 @@ Sections · Tracks · Patterns and notes · Instruments · Fit to length · WAV 
 [![KHP 202612](https://img.shields.io/badge/KHP-202612-5645d4)](https://github.com/kitharness/kitharness)
 [![Engine: Rust](https://img.shields.io/badge/engine-Rust%20%2B%20WebAssembly-5645d4)](bindings/wasm)
 
-[Give it to your agent](#give-it-to-your-agent) · [Developer docs](https://developer.kition.ai) · [KHP](https://github.com/kitharness/kitharness)
+[Kition](https://kition.ai) · [Give it to your agent](#give-it-to-your-agent) · [Developer docs](https://developer.kition.ai) · [KHP](https://github.com/kitharness/kitharness)
 
 </div>
 
@@ -46,6 +46,17 @@ writes in the same file through the same engine: chords, a bass line, a beat, an
   not at all, looks at a picture of it, reads its loudness and balance as numbers, and can work in a
   draft you review.
 - **Your file, open source.** A song is a `.kmusic` file you keep. Engine and editor are Apache-2.0.
+
+### See it
+
+What an agent looks at, drawn by the kit without a window:
+
+<table>
+<tr>
+<td width="50%"><img src="assets/readme/see-1.png" alt="A pattern of four bars on a piano roll: a chord of four notes held for more than half of each bar, and struck again, softer, before the next." /><br /><b>Chords</b>: a pattern of four bars; a paler note is a softer one.</td>
+<td width="50%"><img src="assets/readme/see-2.png" alt="A bass line of four bars on a piano roll: a long and a short low note in each bar, with higher and softer ones between them." /><br /><b>Bass line</b>: the pattern the bass plays twice in the verse and twice in the chorus.</td>
+</tr>
+</table>
 
 ### Formats
 

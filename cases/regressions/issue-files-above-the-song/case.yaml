@@ -1,0 +1,21 @@
+format: 1
+id: regressions/issue-files-above-the-song
+feature: music.recordings
+intent: >-
+  An agent names an audio or MIDI file from the workspace, whatever folder the song is in. A song in a
+  subfolder took no file from the folders above it, and the refusal asked for the path that had been given.
+  Nothing outside the workspace, hidden or behind a link that leaves it is read, and the refusal does not
+  tell whether it is there.
+layer: gate
+dimension: ai
+source:
+  kind: synthetic
+  from: "sounds made by the tests"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-music, test: agent, filter: an_agent_names_a_file_from_the_workspace }
+  - cargo-test: { package: kition-music, test: files_above_the_song }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-26"

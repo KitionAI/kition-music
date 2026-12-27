@@ -83,3 +83,5 @@ Changes to Kition Music, newest first. A version is the `version` in `kit.json`.
   the flute, guitars by the guitar.
 - Saving a song with recordings compresses only the audio files that are new since the last save, and packed
   ones, such as an MP3, not at all. The first save after a song is opened still compresses the others.
+- An agent names an audio or MIDI file by its path in the workspace, also for a song in a subfolder; a file
+  above the song's folder was refused.

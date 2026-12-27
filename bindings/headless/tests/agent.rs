@@ -184,7 +184,11 @@ async fn an_agent_measures_every_track_of_a_large_song() {
 
 /// An audio file: half a second of a tone and as much silence.
 fn tone() -> Vec<u8> {
-    let sample = |at: u32| if at < 24_000 { (12_000.0 * (f64::from(at) * 440.0 / 48_000.0 * std::f64::consts::TAU).sin()) as i16 } else { 0 };
+    tone_of(440.0)
+}
+
+fn tone_of(hertz: f64) -> Vec<u8> {
+    let sample = |at: u32| if at < 24_000 { (12_000.0 * (f64::from(at) * hertz / 48_000.0 * std::f64::consts::TAU).sin()) as i16 } else { 0 };
     let data: Vec<u8> = (0..48_000).flat_map(|at| sample(at).to_le_bytes()).collect();
     let mut file = b"RIFF".to_vec();
     file.extend((36 + data.len() as u32).to_le_bytes());
@@ -247,6 +251,51 @@ async fn an_agent_brings_in_an_audio_file() {
     let refused = folder.call("music_export", json!({ "path": "Missing.kmusic", "to": "Missing.wav" })).await.unwrap_err();
     assert!(refused.to_string().contains("Voice") && refused.to_string().contains("recording.add"), "{refused}");
     folder.ok("music_export", json!({ "path": "Missing.kmusic", "to": "Missing.mid" })).await;
+    folder.kits.shutdown().await;
+}
+
+/// An agent names a file from the workspace, whatever folder the song is in, as it names the song; a file of
+/// the workspace by its whole path is that file too. What is refused says the same rule.
+#[tokio::test(flavor = "multi_thread")]
+async fn an_agent_names_a_file_from_the_workspace() {
+    let folder = Folder::new();
+    for name in ["sub/deep", "other"] {
+        std::fs::create_dir_all(folder.dir.path().join(name)).unwrap();
+    }
+    for (name, hertz) in [("top.wav", 300.0), ("sub/in.wav", 400.0), ("other/far.wav", 500.0), ("sub/deep/low.wav", 600.0), ("whole.wav", 700.0)] {
+        std::fs::write(folder.dir.path().join(name), tone_of(hertz)).unwrap();
+    }
+    let whole = folder.dir.path().join("whole.wav").to_string_lossy().into_owned();
+    for song in ["a.kmusic", "sub/b.kmusic", "sub/deep/c.kmusic"] {
+        folder.ok("music_create", json!({ "path": song })).await;
+        let given = ["top.wav", "sub/in.wav", "other/far.wav", "sub/deep/low.wav", &whole];
+        let steps: Vec<Value> = given.iter().map(|path| json!({ "command": "recording.add", "params": { "name": "Voice", "path": path } })).collect();
+        let ran = folder.ok("music_run", json!({ "path": song, "steps": steps })).await;
+        assert!(ran["completed"].as_array().unwrap().iter().all(|step| step["result"]["added"] == true), "{song}: {ran}");
+        let model = folder.song(song);
+        let names: Vec<&str> = model.model().recordings.iter().filter_map(|recording| recording.asset.name.as_deref()).collect();
+        assert_eq!(names, ["top.wav", "in.wav", "far.wav", "low.wav", "whole.wav"], "{song}");
+
+        folder.ok("music_run", json!({ "path": song, "steps": [
+            { "command": "track.add", "params": { "name": "Keys", "instrument": { "kind": "piano" } }, "as": "keys" },
+            { "command": "pattern.add", "params": { "name": "One", "duration": 4, "notes": [{ "start": 0, "duration": 1, "pitch": 60 }] }, "as": "one" },
+            { "command": "clip.add", "params": { "track": "$keys", "pattern": "$one", "start": 0 } }
+        ] })).await;
+        folder.ok("music_export", json!({ "path": song, "to": "other/Tune.mid", "options": {} })).await;
+        let import = json!([{ "command": "file.import", "params": { "path": "other/Tune.mid" } }]);
+        folder.ok("music_run", json!({ "path": song, "steps": import })).await;
+
+        let refused = async |path: &str| {
+            let steps = json!([{ "command": "recording.add", "params": { "name": "Voice", "path": path } }]);
+            folder.call("music_run", json!({ "path": song, "steps": steps })).await.unwrap_err().to_string()
+        };
+        let missing = refused("other/none.wav").await;
+        assert!(missing.contains("other/none.wav") && !missing.contains("../"), "{song}: {missing}");
+        for path in ["../top.wav", "sub/../top.wav", ".kept/a.wav", "/etc/hosts.wav"] {
+            let said = refused(path).await;
+            assert!(said.contains("not-allowed") && said.contains("give a path inside the workspace, relative to it"), "{song}, {path}: {said}");
+        }
+    }
     folder.kits.shutdown().await;
 }
 

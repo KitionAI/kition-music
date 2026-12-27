@@ -5,6 +5,9 @@ import { newSong, withEditor } from './editor.mjs'
 
 await withEditor(
   async ({ page, kit, at, drag, clips, says, step, shot }) => {
+    // What a click adds is there a moment later: nothing is clicked by its place before it is.
+    const heads = () => kit.locator('.music-head-name').allInnerTexts()
+    const struck = () => kit.locator('.music-step[aria-pressed="true"]').count()
     await kit.getByTestId('music-empty').waitFor()
     await shot('empty')
     await kit.getByTestId('music-empty-drums').click()
@@ -12,12 +15,14 @@ await withEditor(
 
     // Bass drum on every beat, snare on two and four, in steps of a sixteenth.
     for (const [pitch, places] of [[36, [0, 1, 2, 3]], [38, [1, 3]]]) for (const place of places) await kit.getByTestId(`music-steps-${pitch}-${place * 4}`).click()
+    await says('six steps are struck', struck, 6)
     await shot('steps')
     await drag(await at(16, 0), await at(32, 0), { beside: -3 })
     await says('eight bars of it', clips, ['Drums, from 1.1 to 9.1'])
 
     await kit.getByTestId('music-add-track').click()
     await kit.getByTestId('music-add-electricPiano').click()
+    await says('the new track has its row', heads, ['Drums', 'Electric Piano'])
     const row = await at(1, 1)
     await page.mouse.dblclick(row.x, row.y)
     await says('a pattern on the new track', clips, ['Electric Piano, from 1.1 to 5.1'])

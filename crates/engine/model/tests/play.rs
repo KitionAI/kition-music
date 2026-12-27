@@ -5,6 +5,7 @@ mod common;
 
 use common::*;
 use kition_media_music::midi::{MidiNote, MidiSong, MidiTrack};
+use kition_media_music::synth::instruments;
 use kition_music_model::score::score;
 use kition_music_model::{Edit, midi, play};
 use serde_json::{Value, json};
@@ -270,6 +271,83 @@ fn file(notes: &[(u64, u64)]) -> MidiSong {
     let notes = notes.iter().map(|&(start, duration)| MidiNote { start, duration, pitch: 60, velocity: 100 }).collect();
     let track = MidiTrack { name: "Keys".into(), drums: false, program: Some(4), volume: None, pan: None, notes };
     MidiSong { name: String::new(), tempos: vec![(0, 400_000)], meters: vec![(0, 3, 4)], key: None, markers: Vec::new(), tracks: vec![track] }
+}
+
+/// The kinds of the instruments a file's tracks are brought in with, in their order.
+fn kinds(song: &MidiSong) -> Vec<String> {
+    let mut bench = empty();
+    import(&mut bench, song, None).unwrap();
+    bench.model.tracks.iter().filter_map(|track| Some(track.instrument.as_ref()?.kind.clone())).collect()
+}
+
+/// Every instrument asks for a sound of its own in a file and comes back from it as itself: a recorded one
+/// is no synthesizer lead there, and both drum kits are on the drum channel.
+#[test]
+fn every_instrument_comes_back_from_a_midi_file() {
+    let mut bench = empty();
+    let pattern = bench.run("pattern.add", json!({ "name": "Hit", "duration": BAR, "notes": [{ "start": 0, "duration": QUARTER, "pitch": 62 }] }));
+    let own: Vec<&str> = instruments().map(|info| info.id).filter(|id| *id != "sampler").collect();
+    assert!(own.len() >= 12, "{own:?}");
+    for kind in &own {
+        let track = bench.run("track.add", json!({ "name": kind, "instrument": { "kind": kind } }))["id"].clone();
+        bench.run("clip.add", json!({ "track": track, "pattern": pattern["id"], "start": 0, "duration": BAR }));
+    }
+    let file = MidiSong::read(&midi::export(&bench.model).unwrap().write()).unwrap();
+    assert_eq!(file.tracks.len(), own.len());
+    let mut asked = Vec::new();
+    for (track, kind) in file.tracks.iter().zip(&own) {
+        assert_eq!(&track.name, kind);
+        assert_eq!(track.drums, ["drums", "acousticDrums"].contains(kind), "{kind}");
+        assert_eq!(track.program == Some(81), *kind == "subtractive", "{kind} asks for {:?}", track.program);
+        assert!(!asked.contains(&(track.drums, track.program)), "{kind} asks for what another does: {:?}", track.program);
+        asked.push((track.drums, track.program));
+    }
+    assert_eq!(kinds(&file), own);
+}
+
+/// A file of another program: what it asks for is played by the instrument that sounds closest.
+#[test]
+fn a_program_is_played_by_what_is_near_it() {
+    let track = |drums: bool, program: Option<u8>, starts: &[u64]| MidiTrack {
+        name: "Part".into(),
+        drums,
+        program,
+        volume: None,
+        pan: None,
+        notes: starts.iter().map(|&start| MidiNote { start, duration: 10, pitch: 62, velocity: 100 }).collect(),
+    };
+    let near: &[(&str, &[u8])] = &[
+        ("piano", &[0, 1, 2, 3]),
+        ("electricPiano", &[4, 5, 6, 7, 8, 11, 12, 14]),
+        ("zither", &[15, 104, 107]),
+        // An organ, a distorted guitar, a choir, a saxophone, a lead, a pad, a helicopter.
+        ("subtractive", &[16, 23, 29, 30, 52, 56, 65, 80, 81, 88, 108, 125]),
+        ("guitar", &[24, 25, 28, 31, 45, 46]),
+        ("electricBass", &[32, 33, 35, 37]),
+        ("bass", &[38, 39]),
+        ("strings", &[40, 42, 44, 48, 51]),
+        ("flute", &[72, 73, 77, 79]),
+        ("fiddle", &[110]),
+    ];
+    let mut song = MidiSong { meters: vec![(0, 4, 4)], tempos: vec![(0, 500_000)], ..MidiSong::default() };
+    let mut wanted = Vec::new();
+    for (kind, programs) in near {
+        song.tracks.extend(programs.iter().map(|&program| track(false, Some(program), &[0, 10])));
+        wanted.extend(programs.iter().map(|_| *kind));
+    }
+    // One that does not say is a piano, as in every other program.
+    song.tracks.push(track(false, None, &[0]));
+    wanted.push("piano");
+    for (kind, program) in
+        [("acousticDrums", None), ("acousticDrums", Some(0)), ("acousticDrums", Some(40)), ("drums", Some(24)), ("drums", Some(25))]
+    {
+        song.tracks.push(track(true, program, &[0]));
+        wanted.push(kind);
+    }
+    // The flute and the fiddle here play one note at a time, a section of flutes does not.
+    song.tracks.extend([track(false, Some(73), &[0, 0]), track(false, Some(110), &[0, 10, 10]), track(false, Some(48), &[0, 0])]);
+    wanted.extend(["subtractive", "subtractive", "strings"]);
+    assert_eq!(kinds(&song), wanted);
 }
 
 #[test]

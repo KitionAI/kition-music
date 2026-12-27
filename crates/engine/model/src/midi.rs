@@ -1,6 +1,7 @@
 //! A song to and from a Standard MIDI file: `file.export` and `file.import` of `.mid`.
 
 use kition_media_music::midi::{MidiNote, MidiSong, MidiTrack};
+use kition_media_music::synth::instrument_info;
 use kition_music_kdm::{Beat, MAX_BEATS, Meter, MusicMap, SongModel, Tempo, TrackKind, root_id, stored_map, types};
 use serde_json::{Value, json};
 
@@ -14,11 +15,48 @@ use crate::song::{bar_line_before, check_sections};
 use crate::timeline::{meter_at, tempo_steps};
 use crate::tracks::{DB, MAX_TRACKS};
 
-/// What a file asks a sound for with a program of the General MIDI set: the instrument, and the
-/// programs that are closest to it.
-const PROGRAMS: [(&str, u8, std::ops::RangeInclusive<u8>); 2] = [("electricPiano", 4, 0..=15), ("bass", 38, 32..=39)];
+/// An instrument; the program it asks for in a file; and those a file asks it for, as nothing here sounds
+/// closer to them: the first and the last of each group of neighbours.
+type Programs = (&'static str, u8, &'static [(u8, u8)]);
+
+/// The programs of the General MIDI set, counted from 0 as a file has them.
+const PROGRAMS: [Programs; 9] = [
+    ("piano", 0, &[(0, 3)]),
+    // With the harpsichord, the clavinet, and the bells and bars that are struck.
+    ("electricPiano", 4, &[(4, 14)]),
+    // The dulcimer; the sitar, the banjo, the shamisen and the koto.
+    ("zither", 107, &[(15, 15), (104, 107)]),
+    // Not the distorted ones, which are held; with plucked strings and the harp.
+    ("guitar", 24, &[(24, 28), (31, 31), (45, 46)]),
+    ("electricBass", 33, &[(32, 37)]),
+    ("bass", 38, &[(38, 39)]),
+    // Those that are bowed, one player or many, and the synthesized ones.
+    ("strings", 48, &[(40, 44), (48, 51)]),
+    ("fiddle", 110, &[(110, 110)]),
+    // With all that is blown like it, from the piccolo to the ocarina.
+    ("flute", 73, &[(72, 79)]),
+];
 /// Any other: a saw lead.
 const LEAD: u8 = 81;
+
+/// The same for a drum track, whose programs are the kits of General MIDI 2. Without one it is the standard
+/// kit, a real one.
+const KITS: [Programs; 2] = [("acousticDrums", 0, &[(0, 23), (26, 127)]), ("drums", 24, &[(24, 25)])];
+
+/// The programs of a track's kind: those of a drum kit, or those of all others.
+fn programs(drums: bool) -> &'static [Programs] {
+    if drums { &KITS } else { &PROGRAMS }
+}
+
+/// The instrument that plays a track of a file.
+fn instrument_of(track: &MidiTrack) -> &'static str {
+    let program = track.program.unwrap_or(0);
+    let near = programs(track.drums).iter().find(|(.., near)| near.iter().any(|&(first, last)| (first..=last).contains(&program)));
+    // The flute and the fiddle play one note at a time: what has chords stays whole on the synthesizer.
+    let chords = || track.notes.windows(2).any(|notes| matches!(notes, [one, two] if one.start == two.start));
+    let alone = |kind: &str| instrument_info(kind).is_some_and(|info| info.voices == 1);
+    near.map(|(kind, ..)| *kind).filter(|kind| !(alone(kind) && chords())).unwrap_or("subtractive")
+}
 
 const MAJORS: [&str; 15] = ["b", "gFlat", "dFlat", "aFlat", "eFlat", "bFlat", "f", "c", "g", "d", "a", "e", "b", "fSharp", "cSharp"];
 const MINORS: [&str; 15] = ["aFlat", "eFlat", "bFlat", "f", "c", "g", "d", "a", "e", "b", "fSharp", "cSharp", "gSharp", "dSharp", "aSharp"];
@@ -30,7 +68,7 @@ pub fn export(model: &SongModel) -> Result<MidiSong> {
     let mut tracks = Vec::new();
     for track in model.tracks.iter().filter(|track| track.kind == TrackKind::Instrument && on.get(&track.id) == Some(&true)) {
         let kind = track.instrument.as_ref().map_or("", |instrument| instrument.kind.as_str());
-        let drums = kind == "drums";
+        let drums = KITS.iter().any(|(of, ..)| *of == kind);
         let notes = played(model, track)?
             .into_iter()
             .map(|note| MidiNote {
@@ -43,7 +81,7 @@ pub fn export(model: &SongModel) -> Result<MidiSong> {
         tracks.push(MidiTrack {
             name: track.name.clone(),
             drums,
-            program: (!drums).then(|| PROGRAMS.iter().find(|(of, ..)| *of == kind).map_or(LEAD, |(_, program, _)| *program)),
+            program: Some(programs(drums).iter().find(|(of, ..)| *of == kind).map_or(LEAD, |(_, program, _)| *program)),
             volume: Some((127.0 * 10f64.powf(track.volume / 40.0)).round().clamp(0.0, 127.0) as u8),
             pan: Some((64.0 + track.pan * 63.0).round().clamp(0.0, 127.0) as u8),
             notes,
@@ -178,11 +216,6 @@ fn add_sections(edit: &mut Edit<'_, '_>, file: &MidiSong, map: &MusicMap, end: i
 fn add_track(edit: &mut Edit<'_, '_>, track: &MidiTrack, map: &MusicMap) -> Result<Value> {
     let name: String = track.name.chars().take(200).collect();
     let name = if name.trim().is_empty() { if track.drums { "Drums" } else { "Track" }.to_owned() } else { name };
-    let kind = match track.program {
-        _ if track.drums => "drums",
-        Some(program) => PROGRAMS.iter().find(|(.., close)| close.contains(&program)).map_or("subtractive", |(kind, ..)| *kind),
-        None => "electricPiano",
-    };
     let volume = track.volume.map_or(0.0, |volume| (40.0 * (f64::from(volume) / 127.0).log10()).max(DB.0));
     let pan = track.pan.map_or(0.0, |pan| ((f64::from(pan) - 64.0) / 63.0).clamp(-1.0, 1.0));
     // The pattern goes from the bar the track begins in to the end of the one it ends in.
@@ -196,7 +229,7 @@ fn add_track(edit: &mut Edit<'_, '_>, track: &MidiTrack, map: &MusicMap) -> Resu
         let fields = json!({ "start": note.start as i64 - start, "duration": note.duration, "pitch": note.pitch, "velocity": (velocity * 1_000.0).round() / 1_000.0 });
         edit.add(&pattern, "notes", types::NOTE, fields, Some(at))?;
     }
-    let instrument = edit.tx.create(types::INSTRUMENT, kition_music_kdm::fields(json!({ "kind": kind })))?;
+    let instrument = edit.tx.create(types::INSTRUMENT, kition_music_kdm::fields(json!({ "kind": instrument_of(track) })))?;
     let round = |value: f64| (value * 100.0).round() / 100.0;
     let fields = json!({ "name": name, "kind": "instrument", "volume": round(volume), "pan": round(pan), "instrument": instrument.as_str() });
     let master = edit.tx.list_items(&root_id(), "tracks")?.len().saturating_sub(1);

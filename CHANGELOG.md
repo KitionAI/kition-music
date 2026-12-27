@@ -77,3 +77,7 @@ Changes to Kition Music, newest first. A version is the `version` in `kit.json`.
   song, and it took nothing back.
 - The writing format says that each step of a run is one undoable command. It said that a run was one step in
   the history.
+- Every instrument comes back from a MIDI file as itself: each has the General MIDI program nearest to it, the
+  acoustic drums the standard kit. The recorded ones were written as a synthesizer lead and the acoustic drums
+  as a melody. A file of another program is played by what sounds nearest: strings by the strings, a flute by
+  the flute, guitars by the guitar.

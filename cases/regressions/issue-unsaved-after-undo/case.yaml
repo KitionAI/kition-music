@@ -11,6 +11,7 @@ source: { kind: synthetic, from: bindings/wasm/tests/contract.rs, license: owned
 input: []
 steps:
   - cargo-test: { package: kition-music-kit, test: contract, filter: a_song_that_is_what_its_file_holds_has_nothing_to_save }
+  - cargo-test: { package: kition-music-kit, test: recordings, filter: a_file_brought_back_is_unsaved_until_a_save_wrote_it }
 expected:
   - { actual: "out:cargo-test", compare: exit, value: 0 }
 since: "2026-12-27"

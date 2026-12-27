@@ -213,6 +213,29 @@ fn a_missing_file_is_told_and_brought_back() {
     assert_eq!(MusicDocument::open("Tune.kmusic", &open.save(None).unwrap()).unwrap().missing_assets(), json!([]));
 }
 
+/// A file given again is unsaved until a save wrote it, also when an undo makes the song what its file holds.
+#[test]
+fn a_file_brought_back_is_unsaved_until_a_save_wrote_it() {
+    let file = wav(48_000, 2, &noise(RATE));
+    let mut doc = new();
+    doc.give_asset(&reference(&file), file.clone()).unwrap();
+    run(&mut doc, "recording.add", json!({ "name": "Voice", "asset": asset(&file) }));
+    let mut open = MusicDocument::open("Tune.kmusic", &doc.save(None).unwrap()).unwrap();
+    open.save(None).unwrap();
+    run(&mut open, "recording.add", json!({ "name": "Voice", "data": STANDARD.encode(&file) }));
+    open.mark_saved();
+    assert!(open.dirty(), "the save was before it");
+    run(&mut open, "track.add", json!({ "kind": "audio", "name": "Voice" }));
+    run(&mut open, "edit.undo", json!({}));
+    assert!(open.dirty(), "its file lacks the audio file");
+    open.save(None).unwrap();
+    open.save_dropped();
+    assert!(open.dirty());
+    open.save(None).unwrap();
+    open.mark_saved();
+    assert!(!open.dirty());
+}
+
 /// The song as a file that says of its first recording that it sounds for `seconds`, whatever the audio
 /// file it carries does; without the audio files when they are not `carried`.
 fn saying(doc: &MusicDocument, seconds: f64, carried: bool) -> Vec<u8> {

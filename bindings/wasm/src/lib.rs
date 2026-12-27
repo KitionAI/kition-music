@@ -4,6 +4,7 @@
 //! command is one transaction of it (`kition-music-model`). The same document runs in the page as
 //! WebAssembly under the kit's editor (`web/`) and headless as `kition-music`.
 
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
 use kition_kit::kdm::{ActorId, KdmState, ObjectId, Origin, UndoScope, Version};
@@ -47,6 +48,9 @@ pub struct MusicDocument {
     revision: u64,
     /// Whether the file holds the song.
     saved: SavedState,
+    /// The audio files given again for recordings the song has already: no change of the song, and the file is
+    /// to carry them.
+    brought: Brought,
     /// The picture of the song, with the revision it was drawn at.
     drawn: Mutex<Option<(u64, Arc<Arrangement>)>>,
     /// What the whole song measures, with the revision it was rendered at.
@@ -83,6 +87,7 @@ impl MusicDocument {
             base,
             saving: Mutex::new(None),
             revision: 0,
+            brought: Brought::default(),
             drawn: Mutex::new(None),
             listened: Mutex::new(None),
             outputs: Outputs::default(),
@@ -209,7 +214,7 @@ impl MusicDocument {
             return Err(format!("invalid-params: `steps[{at}].command` is {command:?}, which is no step"));
         }
         let scope = history_scope(&Value::Null, origin)?;
-        let before = Before { revision: self.revision, depth: self.session.undo_depth(scope), marks: self.shelf.marks() };
+        let before = Before { revision: self.revision, brought: self.brought.back, depth: self.session.undo_depth(scope), marks: self.shelf.marks() };
         self.session.begin_undo_group()?;
         let mut results: Vec<Value> = Vec::new();
         let done = commands.iter().zip(steps).try_for_each(|(command, step)| {
@@ -233,6 +238,7 @@ impl MusicDocument {
                 self.shelf.take_back(before.marks);
                 // The song is what it was, and its file with it.
                 self.revision = before.revision;
+                self.brought.back = before.brought;
                 return Ok(());
             }
             // It is taken back, and the song could not be read again: there is nothing to undo.
@@ -252,9 +258,20 @@ impl MusicDocument {
     }
 }
 
+/// How many audio files were given again for recordings that had lost theirs.
+#[derive(Default)]
+struct Brought {
+    back: u64,
+    /// Those that the last save wrote.
+    given: AtomicU64,
+    /// Those that the song's file carries.
+    in_file: u64,
+}
+
 /// What a gesture started from.
 struct Before {
     revision: u64,
+    brought: u64,
     /// How many steps there were to undo.
     depth: usize,
     marks: recordings::Marks,
@@ -339,7 +356,7 @@ impl KitDocument for MusicDocument {
     }
 
     fn dirty(&self) -> bool {
-        self.saved.unsaved()
+        self.saved.unsaved() || self.brought.back != self.brought.in_file
     }
 
     fn render(&self, x: f64, y: f64, scale: f64, width: u32, height: u32) -> Result<Vec<u8>, String> {
@@ -382,6 +399,7 @@ impl KitDocument for MusicDocument {
         let saved = file::save_package(self.session.kdm_state(), self.base.as_ref(), &self.shelf.carried())?;
         *self.saving.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some(saved.base);
         self.saved.gave(self.session.kdm_state());
+        self.brought.given.store(self.brought.back, Ordering::Relaxed);
         Ok(saved.bytes)
     }
 
@@ -390,6 +408,7 @@ impl KitDocument for MusicDocument {
             self.base = Some(base);
         }
         self.saved.saved(self.session.kdm_state());
+        self.brought.in_file = *self.brought.given.get_mut();
     }
 
     /// What the last save wrote is in no file of the song: it was a copy, or it could not be written.
@@ -566,7 +585,7 @@ mod tests {
             rename(&mut doc, "Mine");
             agree(&mut doc);
             let scope = UndoScope::Person;
-            let before = Before { revision: doc.revision, depth: doc.session.undo_depth(scope), marks: doc.shelf.marks() };
+            let before = Before { revision: doc.revision, brought: doc.brought.back, depth: doc.session.undo_depth(scope), marks: doc.shelf.marks() };
             doc.session.begin_undo_group().unwrap();
             for part in 0..parts {
                 rename(&mut doc, &format!("Part {part}"));

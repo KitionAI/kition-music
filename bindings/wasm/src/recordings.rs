@@ -480,6 +480,7 @@ impl MusicDocument {
         if carried && answer.get("added") == Some(&json!(false)) {
             // The song had the recording and lacked its file, or its file did: there is something to save.
             self.revision += 1;
+            self.brought.back += 1;
         }
         Ok(answer)
     }

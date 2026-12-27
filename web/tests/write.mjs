@@ -6,7 +6,9 @@ import { newSong, withEditor } from './editor.mjs'
 await withEditor(
   async ({ page, kit, at, drag, clips, says, step, shot }) => {
     // What a click adds is there a moment later: nothing is clicked by its place before it is.
+    // The rows from the top, of which the master is the last.
     const heads = () => kit.locator('.music-head-name').allInnerTexts()
+    const drawn = async () => Number(await kit.getByTestId('music-notes-grid').getAttribute('data-count'))
     const struck = () => kit.locator('.music-step[aria-pressed="true"]').count()
     await kit.getByTestId('music-empty').waitFor()
     await shot('empty')
@@ -22,13 +24,14 @@ await withEditor(
 
     await kit.getByTestId('music-add-track').click()
     await kit.getByTestId('music-add-electricPiano').click()
-    await says('the new track has its row', heads, ['Drums', 'Electric Piano'])
+    await says('the new track has its row', heads, ['Drums', 'Electric Piano', 'Master'])
     const row = await at(1, 1)
     await page.mouse.dblclick(row.x, row.y)
     await says('a pattern on the new track', clips, ['Electric Piano, from 1.1 to 5.1'])
     await kit.getByTestId('music-notes-tool-pencil').click()
     const grid = await kit.getByTestId('music-notes-scroll').boundingBox()
     for (const [across, down] of [[0.15, 0.6], [0.35, 0.45], [0.55, 0.3], [0.75, 0.5]]) await page.mouse.click(grid.x + grid.width * across, grid.y + grid.height * down)
+    await says('four notes of a tune are drawn', drawn, 4)
     await kit.getByTestId('music-notes-tool-select').click()
     await drag(await at(16, 1), await at(32, 1), { beside: -3 })
     await says('eight bars of the tune', clips, ['Electric Piano, from 1.1 to 9.1'])

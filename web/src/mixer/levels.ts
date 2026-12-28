@@ -1,6 +1,6 @@
 /** How a meter follows what is heard: up at once, down slowly, with a line held at the highest. */
 import { useEffect, type RefObject } from 'react'
-import type { LevelMeterHandle } from '@kition/sdk/editor'
+import type { LevelMeterHandle } from '@kition/base/editor'
 import type { Player } from '../player/player'
 
 /** How fast a meter falls, in dB a second, and how long its line stays before it falls too. */

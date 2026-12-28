@@ -1,4 +1,4 @@
-import { exportedFiles, toast, type ExportedFile, type ExportOptions, type ExportRun, type KitEditor } from '@kition/sdk/editor'
+import { exportedFiles, toast, type ExportedFile, type ExportOptions, type ExportRun, type KitEditor } from '@kition/base/editor'
 import { bringInstruments } from './player/instruments'
 
 /** What one step of an export to WAV files answers (the engine's `exportStep`): `outputs`, the file it finished. */

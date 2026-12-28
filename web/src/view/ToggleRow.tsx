@@ -1,6 +1,6 @@
 /** A row of a menu that turns something of the song on and off. */
 import { useSyncExternalStore, type ComponentProps } from 'react'
-import { MenuItem } from '@kition/sdk/editor'
+import { MenuItem } from '@kition/base/editor'
 import { useMusic } from '../music'
 import type { Source } from './sent'
 

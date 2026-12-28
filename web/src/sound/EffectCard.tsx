@@ -1,7 +1,7 @@
 /** One effect of a track: on or off, how much of it, its parameters; dragged by its handle to another place. */
 import { useEffect, useRef, type PointerEvent } from 'react'
 import { ArrowDownIcon, ArrowUpIcon, ChevronRightIcon, CopyIcon, EllipsisIcon, GripVerticalIcon, SplineIcon, TrashIcon } from '@kition/tessera/icons/react'
-import { IconButton, MenuButton, MenuItem, MenuSeparator, NumberField, Switch } from '@kition/sdk/editor'
+import { IconButton, MenuButton, MenuItem, MenuSeparator, NumberField, Switch } from '@kition/base/editor'
 import { useDraft } from '../mixer/draft'
 import { useMusic } from '../music'
 import type { Effect, Track } from '../song/model'

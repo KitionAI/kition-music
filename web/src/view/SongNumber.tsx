@@ -1,5 +1,5 @@
 /** A number of the song in a field, which shows what was entered last until the song has it. */
-import { NumberField } from '@kition/sdk/editor'
+import { NumberField } from '@kition/base/editor'
 import type { ComponentProps } from 'react'
 import { useDraft } from '../mixer/draft'
 

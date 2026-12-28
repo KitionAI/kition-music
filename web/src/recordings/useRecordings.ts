@@ -1,6 +1,6 @@
 /** The sounds of the song: what is drawn of them, and how files become sounds. */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { toast, type HostConnection, type KitEngine, type Strings } from '@kition/sdk/editor'
+import { toast, type HostConnection, type KitEngine, type Strings } from '@kition/base/editor'
 import { TICKS_PER_SECOND, type Recording, type Song } from '../song/model'
 import { LARGEST, SOUND_FILES, SoundAssets, isSoundFile } from './assets'
 

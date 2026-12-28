@@ -1,7 +1,7 @@
 /** The row over the note editors: the tool, and the pattern's name, length and swing. */
 import { useState } from 'react'
 import { AlignStartVerticalIcon, ChevronsDownUpIcon, ChevronsUpDownIcon, MousePointerIcon, PencilIcon, StretchHorizontalIcon, WandSparklesIcon, ZoomInIcon, ZoomOutIcon } from '@kition/tessera/icons/react'
-import { Button, IconButton, RenameField, Segmented } from '@kition/sdk/editor'
+import { Button, IconButton, RenameField, Segmented } from '@kition/base/editor'
 import { useMusic, useView } from '../music'
 import { SongNumber } from '../view/SongNumber'
 import { useStore } from '../view/store'

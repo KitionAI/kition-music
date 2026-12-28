@@ -1,4 +1,4 @@
-import type { KitEngineInfo, KitModuleManifest } from '@kition/sdk/editor'
+import type { KitEngineInfo, KitModuleManifest } from '@kition/base/editor'
 import { songOf, type Song } from './song/model'
 
 /** The engine, from this package's own folder. */

@@ -1,6 +1,6 @@
 /** The song over time: bars, sections, and the tracks with their clips. */
 import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type PointerEvent, type RefObject } from 'react'
-import { RenameField, type KitCanvasHandle } from '@kition/sdk/editor'
+import { RenameField, type KitCanvasHandle } from '@kition/base/editor'
 import { useMusic, usePlayerState, useView } from '../music'
 import { trackColour } from '../song/colour'
 import { QUARTER, clipName, clipOf, madeTracks, recordingOf, patternOf, trackOf, type Track } from '../song/model'
@@ -120,6 +120,7 @@ export function Arrangement({ canvas: handle, onZoom }: { canvas: RefObject<KitC
       zoomTo: (zoom) => go(zoomed(frame.current, zoom, frame.current.width / 2)),
       zoomBy: (factor) => go(zoomed(frame.current, frame.current.zoom * factor, frame.current.width / 2)),
       panTo: (x, y) => go({ ...frame.current, from: (x * QUARTER) / PX, top: y * frame.current.zoom }),
+      redraw,
       retryRender: async () => {
         redraw()
         return true

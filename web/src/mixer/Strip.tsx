@@ -1,7 +1,7 @@
 /** A track as a channel of the mixer. */
 import { useEffect, useRef, useState } from 'react'
 import { ArrowLeftIcon, ArrowRightIcon, CopyIcon, EllipsisIcon, PencilIcon, SplineIcon, TrashIcon } from '@kition/tessera/icons/react'
-import { ContextMenu, IconButton, LevelMeter, MenuItem, MenuSeparator, RenameField, Select, type ContextMenuPoint, type LevelMeterHandle } from '@kition/sdk/editor'
+import { ContextMenu, IconButton, LevelMeter, MenuItem, MenuSeparator, RenameField, Select, type ContextMenuPoint, type LevelMeterHandle } from '@kition/base/editor'
 import { useMusic, useView } from '../music'
 import { valueAt } from '../automation/curve'
 import { trackColour } from '../song/colour'

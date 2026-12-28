@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import type { KitEngine } from '@kition/sdk/editor'
+import type { KitEngine } from '@kition/base/editor'
 import type { Song } from '../song/model'
 import { SongTime, roughTime } from '../song/time'
 import { Player, type PlayedSound } from './player'

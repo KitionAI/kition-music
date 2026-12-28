@@ -1,6 +1,6 @@
 /** The rows of a menu for the tempo at a place: to add a change there, or to change or remove the one that is there. */
 import { useEffect, useRef } from 'react'
-import { MenuItem, toast } from '@kition/sdk/editor'
+import { MenuItem, toast } from '@kition/base/editor'
 import type { NumberFieldHandle } from '@kition/tessera/ui'
 import { useMusic } from '../music'
 import { setTempo, tempoFrom, withTempo, withoutTempo } from '../song/tempos'

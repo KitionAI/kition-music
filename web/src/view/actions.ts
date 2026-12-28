@@ -1,5 +1,5 @@
 /** What keys and menus do with the selection. */
-import { toast } from '@kition/sdk/editor'
+import { toast } from '@kition/base/editor'
 import type { Music, Step } from '../music'
 import type { Note } from '../song/notes'
 import { QUARTER, clipOf, patternOf, playedBy, type Clip } from '../song/model'

@@ -1,7 +1,7 @@
 /** The notes of the song's patterns, read again only for patterns that changed. */
 import { useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
-import type { KitEngine } from '@kition/sdk/editor'
+import type { KitEngine } from '@kition/base/editor'
 import type { Sent } from '../view/sent'
 
 export type Note = { id: string; start: number; duration: number; pitch: number; velocity: number; muted: boolean }

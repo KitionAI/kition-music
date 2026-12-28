@@ -1,6 +1,6 @@
 /** What sound goes through on a strip: its effects in short, and what is sent to submixes. */
 import { EllipsisVerticalIcon, PlusIcon, PowerIcon, TrashIcon } from '@kition/tessera/icons/react'
-import { Button, IconButton, MenuButton, MenuItem, MenuSeparator } from '@kition/sdk/editor'
+import { Button, IconButton, MenuButton, MenuItem, MenuSeparator } from '@kition/base/editor'
 import { useMusic } from '../music'
 import { ToggleRow } from '../view/ToggleRow'
 import { trackOf, type Effect, type Send, type Track } from '../song/model'

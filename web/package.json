@@ -24,8 +24,8 @@
     "test:export": "node tests/export.mjs chromium && node tests/export.mjs webkit"
   },
   "dependencies": {
-    "@kition/sdk": "0.2.12",
-    "@kition/tessera": "0.2.7",
+    "@kition/base": "0.2.2026122821",
+    "@kition/tessera": "0.2.2026122817",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },

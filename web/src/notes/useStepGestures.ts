@@ -1,6 +1,6 @@
 /** What the pointer does to steps: set or clear one, paint or erase a run, change how hard a step is hit. */
 import { useRef, type PointerEvent } from 'react'
-import { isMac } from '@kition/sdk/editor'
+import { isMac } from '@kition/base/editor'
 import { useMusic } from '../music'
 import type { Note } from '../song/notes'
 import type { Values } from './lanes'

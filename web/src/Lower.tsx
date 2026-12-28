@@ -1,7 +1,7 @@
 /** The editors below the arrangement: one at a time, as tall as the person drags them. */
 import { useRef, type ComponentType, type PointerEvent, type RefObject } from 'react'
 import { ChevronDownIcon, ChevronUpIcon } from '@kition/tessera/icons/react'
-import { IconButton, KitElement, Segmented, useKitStore } from '@kition/sdk/editor'
+import { IconButton, KitElement, Segmented, useKitStore } from '@kition/base/editor'
 import { Automation } from './automation/Automation'
 import { Mixer } from './mixer/Mixer'
 import { useMusic, useView } from './music'

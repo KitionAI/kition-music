@@ -1,6 +1,6 @@
 /** Adds a track with one of the instruments, or a submix, after the chosen track. */
 import { PlusIcon } from '@kition/tessera/icons/react'
-import { Button, MenuButton, MenuItem, MenuSeparator } from '@kition/sdk/editor'
+import { Button, MenuButton, MenuItem, MenuSeparator } from '@kition/base/editor'
 import { useMusic, type Music } from '../music'
 import { importSound, soundForSampler } from '../recordings/edits'
 import { SAMPLER, isDrums } from '../sound/sounds'

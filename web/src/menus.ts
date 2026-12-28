@@ -2,7 +2,7 @@
  * The editor's own menu rows and keys: playing, and the frame's zoom. File, Edit and the rest come
  * from the engine's commands (`commandMenuTabs`), which name their menus themselves.
  */
-import type { MenuRow } from '@kition/sdk/editor'
+import type { MenuRow } from '@kition/base/editor'
 
 const VIEW = ['View']
 

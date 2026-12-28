@@ -1,6 +1,6 @@
 /** The instruments and effects there are, as the engine's `preset.list` tells them. */
 import { useEffect, useState } from 'react'
-import type { KitEngine } from '@kition/sdk/editor'
+import type { KitEngine } from '@kition/base/editor'
 
 export type Param = { param: string; name: string; minimum: number; maximum: number; default: number; unit?: string; choices?: readonly string[] }
 export type Preset = { preset: string; name: string; params: Readonly<Record<string, number>> }

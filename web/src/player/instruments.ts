@@ -3,7 +3,7 @@
  * with it (`public/instruments`); the engine is handed those its song plays.
  */
 import { useEffect, useRef, useState } from 'react'
-import { toast, type KitEngine, type Strings } from '@kition/sdk/editor'
+import { toast, type KitEngine, type Strings } from '@kition/base/editor'
 
 /** Those that take longer than this are said to be read (milliseconds). */
 const PATIENCE = 400

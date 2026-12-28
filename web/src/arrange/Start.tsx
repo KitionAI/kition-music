@@ -1,5 +1,5 @@
 /** What an empty song offers: a first track, with a place to write its notes. */
-import { Button } from '@kition/sdk/editor'
+import { Button } from '@kition/base/editor'
 import { useMusic } from '../music'
 import { importSound } from '../recordings/edits'
 import { addTrack } from './AddTrack'

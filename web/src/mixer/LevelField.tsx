@@ -1,5 +1,5 @@
 /** A level in dB to type or to drag by its name: a fader's, a send's. */
-import { NumberField } from '@kition/sdk/editor'
+import { NumberField } from '@kition/base/editor'
 import { useMusic } from '../music'
 import { LOUDEST, QUIETEST, levelText, readLevel } from './fader'
 

@@ -35,7 +35,7 @@ executable. `tools/instruments` makes them from these, all under CC0 1.0:
 The full dependency list with versions is `Cargo.lock`; `cargo tree -e normal` shows which crate
 brings in which. When a dependency is added, add its row here in the same change.
 
-The editor in `web/` is built on `@kition/sdk` (kition-sdk, Apache-2.0), React and React DOM (MIT), and
+The editor in `web/` is built on `@kition/base` (kition-sdk, Apache-2.0), React and React DOM (MIT), and
 draws Kition Tessera's icons from `@kition/tessera` (Apache-2.0; some of them are drawn from Lucide's,
 under the ISC License, as Tessera's own NOTICE says). `web/pnpm-lock.yaml` has every npm package.
 

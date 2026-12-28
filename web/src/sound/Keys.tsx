@@ -1,7 +1,7 @@
 /** Tries the sound out: two octaves of keys, or the drums of a kit by their names. */
 import { useMemo, type KeyboardEvent, type PointerEvent } from 'react'
 import { ChevronLeftIcon, ChevronRightIcon } from '@kition/tessera/icons/react'
-import { IconButton } from '@kition/sdk/editor'
+import { IconButton } from '@kition/base/editor'
 import { useMusic, useView } from '../music'
 import { useHeldKeys } from '../player/heldKeys'
 import { pitchName } from '../song/model'

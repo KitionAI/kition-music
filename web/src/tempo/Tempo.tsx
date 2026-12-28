@@ -1,7 +1,7 @@
 /** The tempo in the bar over the song: that of the playhead's place, and a menu with all of its changes. */
 import { useEffect, useRef, useState } from 'react'
 import { TrendingUpIcon } from '@kition/tessera/icons/react'
-import { IconButton, MenuButton, MenuItem, MenuSeparator } from '@kition/sdk/editor'
+import { IconButton, MenuButton, MenuItem, MenuSeparator } from '@kition/base/editor'
 import { useMusic } from '../music'
 import { movesTo, tempoAt } from '../song/tempos'
 import { snapped } from '../song/time'

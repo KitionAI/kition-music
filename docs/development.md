@@ -41,7 +41,7 @@ that was not there before.
 | `bindings/wasm` | `kition-music-kit`: `MusicDocument` (`KitDocument`, contract 2), the engine of the page |
 | `bindings/headless` | `kition-music`: the same document over the Kit Protocol, the headless executable |
 | `bindings/player` | `kition-music-player`: what the page's audio thread loads to play a song |
-| `web/` | The kit's editor on `@kition/sdk/editor`: `src/arrange` the arrangement, `src/notes` the piano roll and the drum steps, `src/mixer`, `src/sound` and `src/automation` the panels, `src/recordings` sounds from files, `src/player` playback, `src/song` the song as it is read, `src/view` what is shown and selected |
+| `web/` | The kit's editor on `@kition/base/editor`: `src/arrange` the arrangement, `src/notes` the piano roll and the drum steps, `src/mixer`, `src/sound` and `src/automation` the panels, `src/recordings` sounds from files, `src/player` playback, `src/song` the song as it is read, `src/view` what is shown and selected |
 | `agent/` | The agent guide and the check catalogue |
 | `conformance/` | The conformance song and what it must give, and a song for each check (`KITION_REPRODUCIBLE_IDS=1798000001 cargo run -p kition-music-kit --example checks`) |
 | `cases/`, `features.yaml` | The feature catalogue and its cases ([quality.md](quality.md)) |
@@ -93,7 +93,7 @@ The `test:*` scripts need the browsers once: `pnpm exec playwright install chrom
 `cargo xtask manifest` and `pnpm test:contract` need a kition-sdk checkout next to this repository
 (the first also takes the one `KITION_SDK_DIR` names).
 
-`pnpm install` installs the published `@kition/sdk` and `@kition/tessera`. To work against local
+`pnpm install` installs the published `@kition/base` and `@kition/tessera`. To work against local
 checkouts instead, run `KITION_LINK=1 pnpm install`: `web/.pnpmfile.cjs` then links both from the
 checkouts beside this repository. Do not commit the lockfile a linked install writes.
 

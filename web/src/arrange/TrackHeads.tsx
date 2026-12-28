@@ -1,6 +1,6 @@
 /** The tracks' names beside their clips, with mute, solo and how loud each is now. */
 import { useEffect, useRef, useState, type DragEvent, type Ref } from 'react'
-import { ContextMenu, MenuItem, MenuSeparator, RenameField, type ContextMenuPoint } from '@kition/sdk/editor'
+import { ContextMenu, MenuItem, MenuSeparator, RenameField, type ContextMenuPoint } from '@kition/base/editor'
 import { useMusic, useView } from '../music'
 import { useHeard } from '../mixer/useHeard'
 import type { Track } from '../song/model'

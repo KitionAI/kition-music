@@ -1,4 +1,4 @@
-import type { Catalog } from '@kition/sdk/editor'
+import type { Catalog } from '@kition/base/editor'
 import { ARRANGE } from './strings/arrange'
 import { MIXER } from './strings/mixer'
 import { NOTES } from './strings/notes'

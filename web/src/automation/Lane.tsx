@@ -1,6 +1,6 @@
 /** The lane: bars on top, the value scale at the left, the curve as it is played and its keys to drag. */
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from 'react'
-import type { ContextMenuPoint } from '@kition/sdk/editor'
+import type { ContextMenuPoint } from '@kition/base/editor'
 import { useMusic } from '../music'
 import type { Key } from '../song/model'
 import { snapped } from '../song/time'

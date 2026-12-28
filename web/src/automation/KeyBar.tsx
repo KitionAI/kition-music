@@ -1,6 +1,6 @@
 /** The selected key in numbers: its bar and beat, its value, and how the value goes on from it. */
 import { TrashIcon } from '@kition/tessera/icons/react'
-import { IconButton, NumberField, Select } from '@kition/sdk/editor'
+import { IconButton, NumberField, Select } from '@kition/base/editor'
 import { useMusic } from '../music'
 import type { Key } from '../song/model'
 import { EASINGS, eased, easingName, type EasingName } from './curve'

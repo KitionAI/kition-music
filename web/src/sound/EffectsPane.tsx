@@ -1,7 +1,7 @@
 /** The effects of a track, in the order sound goes through them. */
 import { useRef, useState, type PointerEvent } from 'react'
 import { PlusIcon } from '@kition/tessera/icons/react'
-import { Button, MenuButton, MenuItem } from '@kition/sdk/editor'
+import { Button, MenuButton, MenuItem } from '@kition/base/editor'
 import { useMusic } from '../music'
 import type { Track } from '../song/model'
 import { EffectCard } from './EffectCard'

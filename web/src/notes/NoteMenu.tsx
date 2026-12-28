@@ -1,5 +1,5 @@
 /** What can be done with the selected notes, at the pointer. */
-import { ContextMenu, MenuItem, MenuSeparator } from '@kition/sdk/editor'
+import { ContextMenu, MenuItem, MenuSeparator } from '@kition/base/editor'
 import { useMusic, useView } from '../music'
 import { deleteSelected, duplicateSelected, selectAll } from '../view/actions'
 import { ToggleRow } from '../view/ToggleRow'

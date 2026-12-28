@@ -17,7 +17,7 @@ shares is in the [Kition SDK's architecture](https://github.com/KitionAI/kition-
 | `bindings/wasm` | `MusicDocument`: the engine of the page and of the process | all of the above |
 | `bindings/headless` | The `kition-music` executable | `bindings/wasm` |
 | `bindings/player` | The player of the page's audio thread | kition-sdk's sound crates |
-| `web/` | The editor, on `@kition/sdk/editor` | the engine and the player as WebAssembly |
+| `web/` | The editor, on `@kition/base/editor` | the engine and the player as WebAssembly |
 
 The kit keeps the document, its commands and its editor. Music time, MIDI files, effects,
 instruments and the mixer are kition-sdk crates (`crates/media`), so other kits can use them.

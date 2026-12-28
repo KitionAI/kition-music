@@ -1,7 +1,7 @@
 /** The bar over the song: play, the place that is heard, tempo and time signature, the grid, loop, metronome. */
 import { useEffect, useRef } from 'react'
 import { ActivityIcon, KeyboardIcon, MagnetIcon, PauseIcon, PlayIcon, RepeatIcon, SkipBackIcon } from '@kition/tessera/icons/react'
-import { IconButton, KitElement, Select } from '@kition/sdk/editor'
+import { IconButton, KitElement, Select } from '@kition/base/editor'
 import { useMusic, usePlayerState, useView } from './music'
 import { Tempo } from './tempo/Tempo'
 import { GRIDS } from './view/view'

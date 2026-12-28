@@ -12,7 +12,7 @@ import {
   type HostConnection,
   type KitCanvasHandle,
   type Phrases,
-} from '@kition/sdk/editor'
+} from '@kition/base/editor'
 import { Lower } from './Lower'
 import { Transport } from './Transport'
 import { Arrangement } from './arrange/Arrangement'

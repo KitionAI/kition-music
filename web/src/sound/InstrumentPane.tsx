@@ -1,7 +1,7 @@
 /** A track's instrument: which it is, its preset, its parameters and keys to try it. */
 import { RotateCcwIcon } from '@kition/tessera/icons/react'
 import { FolderOpenIcon } from '@kition/tessera/icons/react'
-import { IconButton, Select, toast } from '@kition/sdk/editor'
+import { IconButton, Select, toast } from '@kition/base/editor'
 import { useMusic } from '../music'
 import { loadSampler, soundForSampler } from '../recordings/edits'
 import type { Instrument, Track } from '../song/model'

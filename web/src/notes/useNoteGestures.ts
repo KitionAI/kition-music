@@ -1,6 +1,6 @@
 /** What the pointer does to notes: select, draw, move, copy, lengthen. One command when it lets go. */
 import { useEffect, useMemo, useRef, useState, type PointerEvent, type RefObject } from 'react'
-import { isMac } from '@kition/sdk/editor'
+import { isMac } from '@kition/base/editor'
 import { useMusic, useView } from '../music'
 import type { Note } from '../song/notes'
 import { snapped } from '../song/time'

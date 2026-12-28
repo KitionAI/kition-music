@@ -1,7 +1,7 @@
 /** How a value of the chosen track changes over the song: which value, and its lane. */
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { EraserIcon, MaximizeIcon, PlusIcon, TrashIcon, ZoomInIcon, ZoomOutIcon } from '@kition/tessera/icons/react'
-import { ContextMenu, IconButton, MenuItem, MenuSeparator, Select, type ContextMenuPoint } from '@kition/sdk/editor'
+import { ContextMenu, IconButton, MenuItem, MenuSeparator, Select, type ContextMenuPoint } from '@kition/base/editor'
 import { useDraft } from '../mixer/draft'
 import { keepsKeys } from '../mixer/keepsKeys'
 import { useMusic } from '../music'

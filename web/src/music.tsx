@@ -1,6 +1,6 @@
 /** What every part of the editor works with: the open song, its notes and time, the player and the view. */
 import { createContext, useContext, type ReactNode } from 'react'
-import type { Phrases, Strings } from '@kition/sdk/editor'
+import type { Phrases, Strings } from '@kition/base/editor'
 import type { Song } from './song/model'
 import type { Notes } from './song/notes'
 import type { SongTime } from './song/time'

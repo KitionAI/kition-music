@@ -2,7 +2,7 @@
  * The song's sounds and the host's asset store (`asset.put`, `asset.get`): the song names a sound's
  * bytes, the host keeps them, and the engine is handed those it lacks. None of this is an edit.
  */
-import { getAsset, hostKeepsAssets, putAsset, putAssetRef, type HostConnection, type KitEngine } from '@kition/sdk/editor'
+import { getAsset, hostKeepsAssets, putAsset, putAssetRef, type HostConnection, type KitEngine } from '@kition/base/editor'
 
 const TYPES: Readonly<Record<string, string>> = {
   wav: 'audio/wav',

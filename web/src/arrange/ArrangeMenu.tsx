@@ -1,5 +1,5 @@
 /** The menus on a clip, a section, and the empty places of the arrangement. */
-import { ContextMenu, MenuItem, MenuSeparator, SubMenu, type ContextMenuPoint } from '@kition/sdk/editor'
+import { ContextMenu, MenuItem, MenuSeparator, SubMenu, type ContextMenuPoint } from '@kition/base/editor'
 import { useMusic } from '../music'
 import { QUARTER, clipOf, patternOf } from '../song/model'
 import { snapped } from '../song/time'

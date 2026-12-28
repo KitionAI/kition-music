@@ -1,5 +1,5 @@
 /** The colors a track or a section can have, as a menu's row. */
-import { MenuItem, SubMenu } from '@kition/sdk/editor'
+import { MenuItem, SubMenu } from '@kition/base/editor'
 import { useMusic } from '../music'
 import { COLOURS } from '../song/colour'
 

@@ -1,5 +1,5 @@
 /** The note editors when no pattern is chosen: why, and a way to begin. */
-import { Button } from '@kition/sdk/editor'
+import { Button } from '@kition/base/editor'
 import { useMusic, useView } from '../music'
 import { trackOf } from '../song/model'
 

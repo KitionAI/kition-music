@@ -1,5 +1,5 @@
 /** Which track the sound and automation panels show: the chosen one, everywhere in the editor. */
-import { Select } from '@kition/sdk/editor'
+import { Select } from '@kition/base/editor'
 import { useMusic, useView } from '../music'
 import { trackColour } from '../song/colour'
 import { trackOf, type Track } from '../song/model'

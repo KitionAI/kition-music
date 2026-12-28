@@ -1,6 +1,6 @@
 /** The field of one tempo, `92 → 138` when it moves evenly to the next. */
 import { useRef, type Ref } from 'react'
-import { NumberField, toast } from '@kition/sdk/editor'
+import { NumberField, toast } from '@kition/base/editor'
 import type { NumberFieldHandle } from '@kition/tessera/ui'
 import { useMusic } from '../music'
 import { movesTo, setTempo, tempoFrom } from '../song/tempos'

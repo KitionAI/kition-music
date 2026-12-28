@@ -2,7 +2,7 @@
 import { useState } from 'react'
 import { RotateCcwIcon, SplineIcon } from '@kition/tessera/icons/react'
 import { Slider } from '@kition/tessera/ui'
-import { ContextMenu, IconButton, MenuItem, NumberField, Select, Switch, type ContextMenuPoint } from '@kition/sdk/editor'
+import { ContextMenu, IconButton, MenuItem, NumberField, Select, Switch, type ContextMenuPoint } from '@kition/base/editor'
 import { useDraft } from '../mixer/draft'
 import { useMusic } from '../music'
 import { isSwitch, stepOf, tidy, travelOf, unitOf } from './params'

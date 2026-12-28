@@ -90,7 +90,7 @@ export function targetsOf({ song, sounds, phrase, t }: Pick<Music, 'song' | 'sou
   const parameter = (param: Param, value: number): Rest => {
     const travel = travelOf(param)
     const unit = (now: number) => unitOf(param, t, now)
-    const words = isSwitch(param) ? [t('lane.off'), t('lane.on')] : param.choices?.map(phrase)
+    const words = isSwitch(param) ? [t('lane.off'), t('lane.on')] : param.choices?.map((choice) => phrase(choice))
     return {
       value,
       minimum: param.minimum,

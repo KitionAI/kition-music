@@ -17,8 +17,8 @@ The tests also use the SDK's `kition-kit-host` and `kition-kits`, which are in n
 
 The papers, standards and textbooks that the instruments, the effects and the measurements follow are cited
 where they are used, in the sources of the SDK's
-[`synth`](https://github.com/KitionAI/kition-sdk/tree/main/crates/media/synth) and
-[`audio-dsp`](https://github.com/KitionAI/kition-sdk/tree/main/crates/media/audio-dsp).
+[`synth`](https://github.com/KitionPkg/kition-base/tree/main/crates/media/synth) and
+[`audio-dsp`](https://github.com/KitionPkg/kition-base/tree/main/crates/media/audio-dsp).
 
 The recordings of instruments in `web/public/instruments` are in the editor's page and in the headless
 executable. `tools/instruments` makes them from these, all under CC0 1.0:
@@ -35,7 +35,7 @@ executable. `tools/instruments` makes them from these, all under CC0 1.0:
 The full dependency list with versions is `Cargo.lock`; `cargo tree -e normal` shows which crate
 brings in which. When a dependency is added, add its row here in the same change.
 
-The editor in `web/` is built on `@kition/base` (kition-sdk, Apache-2.0), React and React DOM (MIT), and
+The editor in `web/` is built on `@kition/base` (kition-base, Apache-2.0), React and React DOM (MIT), and
 draws Kition Tessera's icons from `@kition/tessera` (Apache-2.0; some of them are drawn from Lucide's,
 under the ISC License, as Tessera's own NOTICE says). `web/pnpm-lock.yaml` has every npm package.
 

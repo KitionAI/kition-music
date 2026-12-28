@@ -2,25 +2,25 @@
 
 A song is a KDM state; a command is one transaction of it; the page's editor and an agent's
 headless process run the same engine. This page says what is particular to Music. What every kit
-shares is in the [Kition SDK's architecture](https://github.com/KitionAI/kition-sdk/blob/main/docs/architecture/README.md).
+shares is in the [Kition SDK's architecture](https://github.com/KitionPkg/kition-base/blob/main/docs/architecture/README.md).
 
 ## Layers
 
 | Crate | Owns | Depends on |
 |---|---|---|
-| `crates/formats/kmusic` | The `.kmusic` container's parameters | kition-sdk |
+| `crates/formats/kmusic` | The `.kmusic` container's parameters | kition-base |
 | `crates/kdm/kdm-model` | The schema, the view of a song, repair, the file as a KDM state | `kmusic` |
 | `crates/engine/model` | The commands, what is played when, the score, MIDI | `kdm-model` |
 | `crates/engine/check` | `music_check`: what is wrong with a song, found in its notes and in what was measured of its sound | `model`, `sound` |
 | `crates/render/picture` | The pictures of a song and of a pattern | `model` |
-| `crates/render/sound` | A song's score as audio: the mix, its stems, WAV files, measurements | kition-sdk's sound crates |
+| `crates/render/sound` | A song's score as audio: the mix, its stems, WAV files, measurements | kition-base's sound crates |
 | `bindings/wasm` | `MusicDocument`: the engine of the page and of the process | all of the above |
 | `bindings/headless` | The `kition-music` executable | `bindings/wasm` |
-| `bindings/player` | The player of the page's audio thread | kition-sdk's sound crates |
+| `bindings/player` | The player of the page's audio thread | kition-base's sound crates |
 | `web/` | The editor, on `@kition/base/editor` | the engine and the player as WebAssembly |
 
 The kit keeps the document, its commands and its editor. Music time, MIDI files, effects,
-instruments and the mixer are kition-sdk crates (`crates/media`), so other kits can use them.
+instruments and the mixer are kition-base crates (`crates/media`), so other kits can use them.
 
 ## The song
 
@@ -77,7 +77,7 @@ names the nearest lengths.
 
 ## Sound
 
-`score::score` turns a song into what kition-sdk plays (`kition_media_music::Score`): every note, key
+`score::score` turns a song into what kition-base plays (`kition_media_music::Score`): every note, key
 of an automation and fade at its sample, every track a strip of a mixer, with tempo, swing and
 repeated clips worked out. The SDK renders it; it knows no song. Three rules follow from how that is
 done:
@@ -177,7 +177,7 @@ what is selected: notes, steps, mixer, sound and automation, in the frame every 
 ### Playback
 
 A browser makes sound on a thread of its own, which cannot wait for the editor's engine. So the player
-is a second WebAssembly module (`bindings/player`), kition-sdk's renderer and nothing else, called by an
+is a second WebAssembly module (`bindings/player`), kition-base's renderer and nothing else, called by an
 AudioWorklet (`web/public/player/worklet.js`).
 
 - **It plays what an export renders.** `playPlan` hands it the same `Score`, with where the metronome

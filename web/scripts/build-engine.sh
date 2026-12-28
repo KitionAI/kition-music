@@ -29,4 +29,4 @@ cp "$CARGO_TARGET_DIR/wasm32-unknown-unknown/release/kition_music_player.wasm" "
 # The files the kit brings that are not in the engine (kit.json `resources`), and their lock, which the
 # editor reads beside the engine. The song's instruments are files of the page (public/instruments), so
 # the lock names none.
-node "${KITION_SDK_DIR:-$repo/../kition-sdk}/tools/resources.mjs" folder --kit "$repo" --out "$web/public"
+node "${KITION_BASE_DIR:-$repo/../kition-base}/tools/resources.mjs" folder --kit "$repo" --out "$web/public"

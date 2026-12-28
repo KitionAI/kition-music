@@ -26,3 +26,7 @@ rm -f "$web/public/engine/.gitignore" "$web/public/engine/package.json"
 # No bindings: the worklet calls its functions as they are.
 cargo build -p kition-music-player --target wasm32-unknown-unknown --release
 cp "$CARGO_TARGET_DIR/wasm32-unknown-unknown/release/kition_music_player.wasm" "$web/public/engine/"
+# The files the kit brings that are not in the engine (kit.json `resources`), and their lock, which the
+# editor reads beside the engine. The song's instruments are files of the page (public/instruments), so
+# the lock names none.
+node "${KITION_SDK_DIR:-$repo/../kition-sdk}/tools/resources.mjs" folder --kit "$repo" --out "$web/public"

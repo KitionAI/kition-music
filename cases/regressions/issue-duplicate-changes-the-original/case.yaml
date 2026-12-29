@@ -1,0 +1,22 @@
+format: 1
+id: regressions/issue-duplicate-changes-the-original
+feature: music.sections
+intent: >-
+  A section that is played twice, or moved, keeps its automation and its tempo. The copy of a section
+  that fades out fades out again: its last key, at the end of the song, was left out, and so was all
+  automation after it. A tempo that moves sounds step by step as it did in the first section, in its
+  copy and in what a cut leaves of it: it was made again from the tempos it sounded in, which made it
+  faster in the music that was there.
+layer: gate
+dimension: function
+source:
+  kind: synthetic
+  from: "songs built with the kit's own commands"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-music-model, test: commands, filter: an_automation_goes_with_the_sections }
+  - cargo-test: { package: kition-music-model, test: commands, filter: a_ramp_sounds_the_same_after_a_section_is_duplicated }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-28"

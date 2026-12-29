@@ -5,6 +5,7 @@
 mod common;
 
 use common::*;
+use kition_music_model::timeline::{tempo_steps, value_at};
 use serde_json::{Value, json};
 
 fn notes(bench: &Bench, pattern: &str) -> Vec<(i64, i64, u8)> {
@@ -80,6 +81,102 @@ fn a_section_moves_with_its_music() {
     bench.run("section.move", json!({ "id": "section:main" }));
     assert_eq!(bench.sections(), [("Intro".into(), 0, 2), ("Main".into(), 2, 4)]);
     assert_eq!(bench.heard(), before);
+}
+
+/// The stretches of a song made again, from where to where it was, one after another.
+type Stretches<'a> = &'a [(i64, i64)];
+
+/// An automation goes with the music, up to the end of the song and past it: after a section is played twice or
+/// moved, it has at every beat the value it had there.
+#[test]
+fn an_automation_goes_with_the_sections() {
+    let keys = |bench: &Bench| bench.model.track(&id("lead")).unwrap().automations[0].keys.clone();
+    let swell = json!([
+        { "time": 0, "value": -12 }, { "time": BAR + QUARTER, "value": 3 }, { "time": 2 * BAR, "value": 0 }, { "time": 6 * BAR, "value": -60 }
+    ]);
+    let duplicate = |id: &str| ("edit.duplicate", json!({ "ids": [id] }));
+    let cases: [(_, Stretches<'_>); 4] = [
+        (duplicate("section:main"), &[(0, 6), (2, 6)]),
+        (duplicate("section:intro"), &[(0, 2), (0, 6)]),
+        (("section.move", json!({ "id": "section:main", "before": "section:intro" })), &[(2, 6), (0, 2)]),
+        (("section.move", json!({ "id": "section:intro" })), &[(2, 6), (0, 2)]),
+    ];
+    for ((command, params), stretches) in cases {
+        for late in [None, Some(-6)] {
+            let mut bench = Bench::new();
+            let mut all = swell.clone();
+            all.as_array_mut().unwrap().extend(late.map(|value| json!({ "time": 8 * BAR, "value": value })));
+            bench.run("automation.set", json!({ "id": "track:lead", "param": "volume", "keys": all }));
+            let before = keys(&bench);
+            bench.run(command, params.clone());
+            let (after, mut start) = (keys(&bench), 0);
+            for (from, to) in stretches {
+                for at in (from * BAR..to * BAR).step_by(QUARTER as usize / 4) {
+                    let (is, was) = (value_at(&after, start + at - from * BAR), value_at(&before, at));
+                    assert!((is - was).abs() < 0.01, "{command} {params}: {is} at {start} + {at}, not {was}");
+                }
+                start += (to - from) * BAR;
+            }
+            if stretches.last().unwrap().1 == 6 {
+                assert!((value_at(&after, start) + 60.0).abs() < 0.01, "the fade comes to its end: {after:?}");
+            }
+            // What comes after the song still comes so long after its end.
+            if let Some(value) = late {
+                assert_eq!(after.last().map(|key| (key.time.units(), key.value)), Some((start + 2 * BAR, f64::from(value))), "{after:?}");
+            }
+        }
+    }
+}
+
+/// A tempo that moves does so as before wherever its music is played: in a section that is played twice, in its
+/// copy, and in what a cut through it leaves.
+#[test]
+fn a_ramp_sounds_the_same_after_a_section_is_duplicated() {
+    let ramp = |end: i64| json!([{ "start": 0, "bpm": 60, "ramp": true }, { "start": end, "bpm": 180 }]);
+    let steps = |bench: &Bench| tempo_steps(&bench.model.map);
+    // As in a section of its own that a ramp fills.
+    let mut bench = Bench::new();
+    bench.run("song.setTempo", json!({ "tempos": ramp(2 * BAR) }));
+    let before = steps(&bench);
+    bench.run("edit.duplicate", json!({ "ids": ["section:intro"] }));
+    let after = steps(&bench);
+    assert_eq!(before[0], (0, 61_875));
+    assert_eq!(after[..32], before[..32]);
+    assert_eq!(after.iter().rev().take(33).rev().map(|(at, bpm)| (at - 2 * BAR, *bpm)).collect::<Vec<_>>(), before);
+
+    let duplicate = |id: &str| ("edit.duplicate", json!({ "ids": [id] }));
+    let cases: [(_, i64, Stretches<'_>); 5] = [
+        (duplicate("section:intro"), 4, &[(0, 2), (0, 6)]),
+        (duplicate("section:main"), 4, &[(0, 6), (2, 6)]),
+        (duplicate("section:main"), 6, &[(0, 6), (2, 6)]),
+        (duplicate("section:main"), 9, &[(0, 6), (2, 6)]),
+        (("section.move", json!({ "id": "section:intro" })), 9, &[(2, 6), (0, 2)]),
+    ];
+    for ((command, params), end, stretches) in cases {
+        let mut bench = Bench::new();
+        bench.run("song.setTempo", json!({ "tempos": ramp(end * BAR) }));
+        let before = bench.model.map.timing().unwrap();
+        bench.run(command, params.clone());
+        let after = bench.model.map.timing().unwrap();
+        let beat = |at: i64| kition_music_kdm::Beat::new(at).unwrap();
+        let mut start = 0;
+        for (from, to) in stretches {
+            for at in (from * BAR..to * BAR).step_by(QUARTER as usize / 4) {
+                let (is, was) = (after.milli_bpm_at(beat(start + at - from * BAR)), before.milli_bpm_at(beat(at)));
+                assert!(is.abs_diff(was) <= 1, "{command} {params}, to bar {end}: {is} at {start} + {at}, not {was}");
+            }
+            let long = |timing: &kition_kit::kdm::music_map::Timing, from: i64, to: i64| {
+                timing.tick_at(beat(to)).unwrap().ticks() - timing.tick_at(beat(from)).unwrap().ticks()
+            };
+            let (is, was) = (long(&after, start, start + (to - from) * BAR), long(&before, from * BAR, to * BAR));
+            assert!((is - was).abs() < SECOND / 10_000, "{command} {params}, to bar {end}: bars {from} to {to} take {is}, not {was}");
+            start += (to - from) * BAR;
+        }
+        // The ramp still comes to its end after the song.
+        if end > 6 {
+            assert_eq!(bench.model.map.tempos.last().map(|tempo| (tempo.start.units(), tempo.milli_bpm)), Some((start + (end - 6) * BAR, 180_000)));
+        }
+    }
 }
 
 #[test]

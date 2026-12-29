@@ -100,13 +100,36 @@ fn pieces(clips: &[Clip], span: Span) -> Vec<Piece<'_>> {
     cut.filter(|piece| piece.from < piece.to).collect()
 }
 
-/// Makes the song from `spans` of itself. What there would be too much of is counted before it is made: a
+/// What lies where the song ends and after it, keys, tempos and meters, goes along with the end: it lies from
+/// `from` on, and goes `by` later.
+#[derive(Clone, Copy)]
+struct Tail {
+    from: i64,
+    by: i64,
+}
+
+impl Tail {
+    fn holds(self, at: Beat) -> bool {
+        at.units() >= self.from
+    }
+
+    fn place(at: i64) -> Result<Beat> {
+        Beat::new(at).map_err(|_| {
+            invalid("a key, a tempo or a time signature after the end of the song would go past 65536 quarter notes, the most a song has: take those out first")
+        })
+    }
+}
+
+/// Makes the song from `spans` of itself; it ends now where the latest of them ends. What there would be too much of is counted before it is made: a
 /// bar that is played ten thousand times plays all that is in it as often.
 pub fn rearrange(edit: &mut Edit<'_, '_>, spans: &[Span]) -> Result<()> {
     let runs = placed(spans);
-    if spans.iter().map(|span| span.length()).sum::<i64>() > MAX_BEATS {
+    let length = spans.iter().map(|span| span.length()).sum::<i64>();
+    if length > MAX_BEATS {
         return Err(invalid("the song would be longer than 65536 quarter notes"));
     }
+    let end = spans.iter().map(|span| span.to).max().unwrap_or(0);
+    let tail = Tail { from: end, by: length - end };
     let all: Vec<Vec<Vec<Piece<'_>>>> =
         edit.model.tracks.iter().map(|track| runs.iter().map(|run| pieces(&track.clips, run.span)).collect()).collect();
     // One that has more than the most already is moved, not made larger.
@@ -115,7 +138,7 @@ pub fn rearrange(edit: &mut Edit<'_, '_>, spans: &[Span]) -> Result<()> {
     if many > Counts::of(edit.model).clips {
         check_count(many)?;
     }
-    let map = rearranged_map(&edit.model.map, &runs)?;
+    let map = rearranged_map(&edit.model.map, &runs, tail)?;
     map.check().map_err(|why| invalid(format!("the tempos and meters cannot be moved this way: {why}")))?;
     let clocks = (edit.model.map.timing().map_err(invalid)?, map.timing().map_err(invalid)?);
     for (track, pieces) in edit.model.tracks.iter().zip(&all) {
@@ -126,7 +149,7 @@ pub fn rearrange(edit: &mut Edit<'_, '_>, spans: &[Span]) -> Result<()> {
             .chain(track.effects.iter().map(|effect| &effect.automations))
             .chain(track.sends.iter().map(|send| &send.automations));
         for automation in owners.flatten() {
-            let keys = rearranged_keys(automation, &runs)?;
+            let keys = rearranged_keys(automation, &runs, tail)?;
             edit.put(&automation.id, "keys", keys_value(&keys))?;
         }
     }
@@ -302,8 +325,9 @@ impl Kept {
 }
 
 /// Where time is cut, a key holds the value there, so nothing slides toward a key that is gone. A
-/// curve cut in two is a line in the part that has no key at one of its ends.
-fn rearranged_keys(automation: &Automation, runs: &[Run]) -> Result<Vec<Key>> {
+/// curve cut in two is a line in the part that has no key at one of its ends. Where the song still ends as it
+/// did nothing is cut, and what goes on past the end goes on.
+fn rearranged_keys(automation: &Automation, runs: &[Run], tail: Tail) -> Result<Vec<Key>> {
     let keys = &automation.keys;
     if keys.len() < 2 {
         return Ok(keys.clone());
@@ -312,6 +336,7 @@ fn rearranged_keys(automation: &Automation, runs: &[Run]) -> Result<Vec<Key>> {
     let before = |at: i64| keys.partition_point(|key| key.time.units() < at);
     let mut out = Kept::default();
     let mut played = vec![false; keys.len()];
+    let full = || Err(invalid(format!("an automation would have more than {MAX_KEYS} keys, the most there can be")));
     for (index, run) in runs.iter().enumerate() {
         let span = run.span;
         let from = before(span.from);
@@ -332,74 +357,127 @@ fn rearranged_keys(automation: &Automation, runs: &[Run]) -> Result<Vec<Key>> {
             let start = run.start + nth as i64 * span.length();
             let held = out.keys.len();
             let is_last = index + 1 == runs.len() && nth + 1 == run.times;
-            let is_cut = !is_last && own.last().map_or(out.last.is_some(), |(_, key)| key.time.units() < end);
+            // After the last there is only the tail, which goes on from the end of the song as it was.
+            let goes_on = is_last && (span.to == tail.from || before(span.to) == keys.len());
+            let is_cut = !goes_on && own.last().map_or(out.last.is_some(), |(_, key)| key.time.units() < end);
             for (at, key) in own.iter().chain(is_cut.then_some(&cut)) {
                 let is_first = at.and_then(|at| played.get_mut(at)).is_some_and(|played| !std::mem::replace(played, true));
                 out.put(Some((Key { time: beat(start + key.time.units()), ..key.clone() }, is_first)));
             }
             if out.keys.len() > MAX_KEYS.max(keys.len()) {
-                return Err(invalid(format!("an automation would have more than {MAX_KEYS} keys, the most there can be")));
+                return full();
             }
             // Where playing it again adds nothing, the next times add nothing either, up to the last.
             nth = if nth > 0 && out.keys.len() == held { (nth + 1).max(run.times - 1) } else { nth + 1 };
         }
     }
+    for (key, played) in keys.iter().zip(&played).filter(|(key, _)| tail.holds(key.time)) {
+        out.put(Some((Key { time: Tail::place(key.time.units() + tail.by)?, ..key.clone() }, !played)));
+    }
     out.put(None);
-    Ok(out.keys)
+    if out.keys.len() > MAX_KEYS.max(keys.len()) { full() } else { Ok(out.keys) }
+}
+
+/// A ramp sounds in steps this long, from its start on.
+const RAMP_STEP: i64 = BEATS_PER_QUARTER / 4;
+
+/// The tempo at `at` as it is written, and whether it moves from there on: on a ramp it is what the way to the
+/// next one has come to. What sounds there is the tempo of the middle of a step, and a ramp from that one would
+/// be another ramp.
+fn written(tempos: &[Tempo], at: i64) -> (u32, bool) {
+    let after = tempos.partition_point(|tempo| tempo.start.units() <= at);
+    let Some(tempo) = after.checked_sub(1).and_then(|at| tempos.get(at)) else { return (120_000, false) };
+    let Some(next) = tempos.get(after).filter(|_| tempo.ramp) else { return (tempo.milli_bpm, false) };
+    let part = (at - tempo.start.units()) as f64 / (next.start.units() - tempo.start.units()) as f64;
+    ((f64::from(tempo.milli_bpm) + (f64::from(next.milli_bpm) - f64::from(tempo.milli_bpm)) * part).round() as u32, true)
+}
+
+/// The tempos in a stretch, counted from its start. With `cut` nothing of a ramp that goes on past its end is
+/// left there, and its steps up to it sound as they did.
+fn tempos_in(all: &[Tempo], span: Span, cut: bool) -> Vec<Tempo> {
+    let beat = |at: i64| Beat::new(at - span.from).unwrap_or_default();
+    let (milli_bpm, ramp) = written(all, span.from);
+    let mut out = vec![Tempo { start: beat(span.from), milli_bpm, ramp }];
+    let own = all.iter().filter(|tempo| tempo.start.units() > span.from && tempo.start.units() < span.to);
+    out.extend(own.map(|tempo| Tempo { start: beat(tempo.start.units()), ..*tempo }));
+    let Some(last) = out.last_mut().filter(|tempo| cut && tempo.ramp) else { return out };
+    // The last step, with what the ramp has come to where it starts and where it ends in the song as it is.
+    // The new end is one beat unit before that of the stretch, whose own is for the tempo that follows.
+    let start = span.from + last.start.units();
+    let step = start + (span.to - 1 - start) / RAMP_STEP * RAMP_STEP;
+    let goal = all.iter().map(|tempo| tempo.start.units()).find(|at| *at >= span.to).unwrap_or(span.to);
+    let more = step < span.to - 1;
+    if step > start {
+        out.push(Tempo { start: beat(step), milli_bpm: written(all, step).0, ramp: more });
+    } else {
+        last.ramp = more;
+    }
+    if more {
+        out.push(Tempo { start: beat(span.to - 1), milli_bpm: written(all, goal.min(step + RAMP_STEP)).0, ramp: false });
+    }
+    out
 }
 
 /// The tempos and the meters of the new song.
-fn rearranged_map(map: &MusicMap, runs: &[Run]) -> Result<MusicMap> {
+fn rearranged_map(map: &MusicMap, runs: &[Run], tail: Tail) -> Result<MusicMap> {
     let beat = |units: i64| Beat::new(units).unwrap_or_default();
-    let timing = map.timing();
-    let bpm = |at: i64| timing.as_ref().map_or(120_000, |timing| timing.milli_bpm_at(beat(at)));
-    let (mut tempos, mut meters): (Vec<Tempo>, Vec<Meter>) = (Vec::new(), Vec::new());
-    for run in runs {
-        let span = run.span;
-        let ramp = |at: i64| map.tempos.iter().rev().find(|tempo| tempo.start.units() <= at).is_some_and(|tempo| tempo.ramp);
-        let first = Tempo { start: beat(0), milli_bpm: bpm(span.from), ramp: ramp(span.from) };
-        let own = map.tempos.iter().filter(|tempo| tempo.start.units() > span.from && tempo.start.units() < span.to);
-        let own = own.map(|tempo| Tempo { start: beat(tempo.start.units() - span.from), ..*tempo });
-        let mut own_tempos: Vec<Tempo> = std::iter::once(first).chain(own).collect();
-        // A ramp the cut goes through ends there.
-        let end = span.length() - BEATS_PER_QUARTER / 4;
-        match own_tempos.last_mut().filter(|tempo| tempo.ramp) {
-            Some(last) if last.start.units() >= end => last.ramp = false,
-            Some(_) => own_tempos.push(Tempo { start: beat(end), milli_bpm: bpm(span.to - 1), ramp: false }),
-            None => {}
+    let mut new = MusicMap { tempos: Vec::new(), meters: Vec::new(), sections: Vec::new() };
+    let put_tempo = |new: &mut MusicMap, tempo: Tempo| {
+        if !new.tempos.last().is_some_and(|before| !before.ramp && !tempo.ramp && before.milli_bpm == tempo.milli_bpm) {
+            new.tempos.push(tempo);
         }
+    };
+    let put_meter = |new: &mut MusicMap, meter: Meter| {
+        if !new.meters.last().is_some_and(|before| (before.numerator, before.denominator) == (meter.numerator, meter.denominator)) {
+            new.meters.push(meter);
+        }
+    };
+    let check = |new: &MusicMap| {
+        for (what, count, had) in [("tempos", new.tempos.len(), map.tempos.len()), ("meters", new.meters.len(), map.meters.len())] {
+            if count > MAX_MAP.max(had) {
+                return Err(invalid(format!("the song would have more than {MAX_MAP} {what}, the most there can be")));
+            }
+        }
+        Ok(())
+    };
+    for (index, run) in runs.iter().enumerate() {
+        let span = run.span;
         let first = Meter { start: beat(0), ..meter_at(map, beat(span.from)) };
         let own = map.meters.iter().filter(|meter| meter.start.units() > span.from && meter.start.units() < span.to);
         let own = own.map(|meter| Meter { start: beat(meter.start.units() - span.from), ..*meter });
         let own_meters: Vec<Meter> = std::iter::once(first).chain(own).collect();
+        let (cut, whole) = (tempos_in(&map.tempos, span, true), tempos_in(&map.tempos, span, false));
         for (nth, start) in run.starts().enumerate() {
-            let held = (tempos.len(), meters.len());
-            for tempo in &own_tempos {
-                let goes_on = |before: &Tempo| !before.ramp && !tempo.ramp && before.milli_bpm == tempo.milli_bpm;
-                if !tempos.last().is_some_and(goes_on) {
-                    tempos.push(Tempo { start: beat(start + tempo.start.units()), ..*tempo });
-                }
+            let held = (new.tempos.len(), new.meters.len());
+            // Where the song still ends as it did, a ramp goes on to the tempo it goes to.
+            let goes_on = index + 1 == runs.len() && nth + 1 == run.times && span.to == tail.from;
+            for tempo in if goes_on { &whole } else { &cut } {
+                put_tempo(&mut new, Tempo { start: beat(start + tempo.start.units()), ..*tempo });
             }
             for meter in &own_meters {
-                if !meters.last().is_some_and(|before| (before.numerator, before.denominator) == (meter.numerator, meter.denominator)) {
-                    meters.push(Meter { start: beat(start + meter.start.units()), ..*meter });
-                }
+                put_meter(&mut new, Meter { start: beat(start + meter.start.units()), ..*meter });
             }
-            for (what, count, had) in [("tempos", tempos.len(), map.tempos.len()), ("meters", meters.len(), map.meters.len())] {
-                if count > MAX_MAP.max(had) {
-                    return Err(invalid(format!("the song would have more than {MAX_MAP} {what}, the most there can be")));
-                }
-            }
+            check(&new)?;
             // What adds nothing the second time adds nothing after that.
-            if nth > 0 && held == (tempos.len(), meters.len()) {
+            if nth > 0 && held == (new.tempos.len(), new.meters.len()) {
                 break;
             }
         }
     }
-    if tempos.is_empty() || meters.is_empty() {
+    if new.tempos.is_empty() || new.meters.is_empty() {
         return Ok(MusicMap { sections: Vec::new(), ..map.clone() });
     }
-    Ok(MusicMap { tempos, meters, sections: Vec::new() })
+    for tempo in map.tempos.iter().filter(|tempo| tail.holds(tempo.start)) {
+        put_tempo(&mut new, Tempo { start: Tail::place(tempo.start.units() + tail.by)?, ..*tempo });
+    }
+    for meter in map.meters.iter().filter(|meter| tail.holds(meter.start)) {
+        // On the first bar line from there on, as the bars before it may be others now.
+        let (from, bar) = new.meters.last().map_or((0, 1), |last| (last.start.units(), last.bar().max(1)));
+        let bars = (meter.start.units() + tail.by - from + bar - 1).div_euclid(bar).max(1);
+        put_meter(&mut new, Meter { start: Tail::place(from + bars * bar)?, ..*meter });
+    }
+    check(&new)?;
+    Ok(new)
 }
 
 /// When a position sounds, in ticks from the start of the song. Before the start, where a recording may
@@ -435,7 +513,7 @@ pub fn tempo_steps(map: &MusicMap) -> Vec<(i64, u32)> {
         let start = tempo.start.units();
         out.push((start, timing.milli_bpm_at(tempo.start)));
         let Some(next) = map.tempos.get(at + 1).filter(|_| tempo.ramp) else { continue };
-        let steps = (start..next.start.units()).step_by((BEATS_PER_QUARTER / 4) as usize).skip(1);
+        let steps = (start..next.start.units()).step_by(RAMP_STEP as usize).skip(1);
         out.extend(steps.filter_map(|step| Beat::new(step).ok()).map(|step| (step.units(), timing.milli_bpm_at(step))));
     }
     out

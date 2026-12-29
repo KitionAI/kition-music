@@ -181,6 +181,25 @@ fn in_seconds(ticks: i64) -> String {
     format!("{} s", text.trim_end_matches('0').trim_end_matches('.'))
 }
 
+/// What fit counts is whole phrases. Other time signatures leave a section made of them, or are refused.
+#[test]
+fn a_section_stays_made_of_whole_phrases() {
+    let mut bench = Bench::new();
+    bench.run("edit.delete", json!({ "ids": ["section:intro"] }));
+    bench.run("section.set", json!({ "id": "section:main", "start": 0, "duration": 6 * BAR, "phrase": 2 * BAR }));
+    let three = json!({ "meters": [{ "start": 0, "numerator": 3, "denominator": 4 }] });
+    bench.refuses("song.setMeter", three.clone(), &["Main", "phrases of 8", "whole bars of 3", "section.set"]);
+    bench.run("section.set", json!({ "id": "section:main", "phrase": 3 * BAR }));
+    bench.run("song.setMeter", three);
+    let answer = bench.run("song.fit", json!({ "duration": 6 * SECOND, "tempoChange": 0 }));
+    assert_eq!((&answer["duration"], bench.model.end().units()), (&json!(6 * SECOND), 3 * BAR));
+
+    // One that is not, as after the edits of two people met, says so.
+    let mut state = song();
+    write(&mut state, |tx| tx.set(&id("main"), "phrase", json!(3 * BAR)).unwrap());
+    Bench::on(state).refuses("song.fit", json!({ "duration": 9 * SECOND }), &["Main", "whole phrases of 12", "section.set"]);
+}
+
 /// A thirty-second note, a sixteenth of a second at 120 bpm: the shortest bar there is.
 const SHORT: i64 = BAR / 32;
 

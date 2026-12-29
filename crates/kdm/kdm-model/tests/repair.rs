@@ -182,6 +182,29 @@ fn v10_sections_lie_on_bar_lines() {
 }
 
 #[test]
+fn v10_a_section_is_made_of_whole_phrases() {
+    let phrase = |state: &KdmState| read(state).section(&id("main")).unwrap().phrase.map(kition_music_kdm::Beat::units);
+    // Four bars are no phrases of three: two and four are as near.
+    let state = after(|tx| tx.set(&id("main"), "phrase", json!(3 * BAR)).unwrap());
+    assert_eq!(phrase(&state), Some(2 * BAR));
+    // Of what is left of it when another begins inside it.
+    let state = after(|tx| {
+        tx.set(&id("main"), "phrase", json!(4 * BAR)).unwrap();
+        add(tx, "song", "sections", "Section", "end", json!({ "name": "End", "start": 5 * BAR, "duration": BAR, "fit": "fixed" }));
+    });
+    assert_eq!((read(&state).section(&id("main")).unwrap().duration.units(), phrase(&state)), (3 * BAR, Some(3 * BAR)));
+    // Two bars of four and three of three are phrases of no whole bars.
+    let state = after(|tx| {
+        let map = json!({
+            "tempos": [{ "start": 0, "bpm": 120 }],
+            "meters": [{ "start": 0, "numerator": 4, "denominator": 4 }, { "start": 4 * BAR, "numerator": 3, "denominator": 4 }],
+        });
+        tx.set(&root_id(), "map", map).unwrap();
+    });
+    assert_eq!((read(&state).section(&id("main")).unwrap().duration.units(), phrase(&state)), (2 * BAR + 9 * BAR / 4, None));
+}
+
+#[test]
 fn v11_what_overlaps_ends_where_the_next_starts() {
     let state = after(|tx| {
         tx.set(&id("c2"), "start", json!(BAR)).unwrap();

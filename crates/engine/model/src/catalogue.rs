@@ -388,7 +388,7 @@ fn song() -> Vec<KitCommand> {
             change(
                 "song.setMeter",
                 "Time signature",
-                "Sets all of the song's time signatures, in place of those it has; each starts on a bar line of the one before. Refused when a section would no longer lie on bar lines.",
+                "Sets all of the song's time signatures, in place of those it has; each starts on a bar line of the one before. Refused when a section would no longer lie on bar lines, or its phrases would no longer be whole bars.",
                 json!({ "meters": need(list("The time signatures, the first at 0, in order", json!({
                     "start": need(beat("From where on")),
                     "numerator": need(node("integer", "Beats in a bar: the 6 of 6/8")),

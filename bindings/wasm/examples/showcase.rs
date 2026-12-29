@@ -108,6 +108,9 @@ fn render(doc: &Doc, max: u32, area: Option<&Value>, path: &str) -> Result<[u32;
 
 fn build(request: &Value) -> Result<Value, String> {
     let started = Instant::now();
+    if request["fonts"].as_array().is_some_and(|fonts| !fonts.is_empty()) {
+        return Err("fonts: a song is drawn with the kit's own faces and takes none".to_owned());
+    }
     for (kind, zones, bytes) in RECORDINGS {
         kition_music_kit::give_instrument(kind, zones, bytes.to_vec())?;
     }

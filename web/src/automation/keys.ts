@@ -1,6 +1,5 @@
 /** What gestures make of an automation's keys. The keys stay in the order of their times, so a key keeps its index while it moves. */
 import type { Key } from '../song/model'
-import type { SongTime } from '../song/time'
 import type { Target } from './targets'
 
 type Keys = readonly Key[]
@@ -56,11 +55,3 @@ export const changed = (keys: Keys, chosen: ReadonlySet<number>, change: (key: K
     keys,
     keys.map((key, index) => (chosen.has(index) ? change(key) : key)),
   )
-
-/** Where bar `bar` starts, counted from the bar `from` is in. */
-export function barStart(time: SongTime, from: number, bar: number): number {
-  let at = time.barStart(from)
-  for (let left = bar - time.position(from).bar; left > 0; left -= 1) at += time.barAt(at)
-  for (let left = time.position(from).bar - bar; left > 0 && at > 0; left -= 1) at = time.barStart(at - 1)
-  return at
-}

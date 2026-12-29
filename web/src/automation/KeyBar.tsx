@@ -3,8 +3,9 @@ import { TrashIcon } from '@kition/tessera/icons/react'
 import { IconButton, NumberField, Select } from '@kition/base/editor'
 import { useMusic } from '../music'
 import type { Key } from '../song/model'
+import { FURTHEST } from '../song/time'
 import { EASINGS, eased, easingName, type EasingName } from './curve'
-import { barStart, changed, moved, withoutKeys } from './keys'
+import { changed, moved, withoutKeys } from './keys'
 import type { Target } from './targets'
 
 type KeyBarProps = {
@@ -24,7 +25,7 @@ export function KeyBar({ target, keys, chosen, onChoose, onPreview, onPut }: Key
   const one = chosen.size === 1
   const { bar, beat, rest } = time.position(key.time)
   const goTo = (at: number, final: boolean) => {
-    const next = moved(keys, chosen, Math.round(at) - key.time, 0, target)
+    const next = moved(keys, chosen, Math.min(FURTHEST, Math.round(at)) - key.time, 0, target)
     if (final) onPut(next)
     else onPreview(next)
   }
@@ -35,7 +36,7 @@ export function KeyBar({ target, keys, chosen, onChoose, onPreview, onPut }: Key
     <span className="music-lane-keybar" role="group" aria-label={t('lane.selected')} data-testid="music-lane-keybar">
       {one ? (
         <>
-          <NumberField label={t('lane.bar')} size="2xs" width={78} value={bar} min={1} step={1} disabled={readOnly} selectOnFocus onChange={(next, final) => goTo(barStart(time, key.time, next) + key.time - time.barStart(key.time), final)} testId="music-lane-bar" />
+          <NumberField label={t('lane.bar')} size="2xs" width={78} value={bar} min={1} step={1} disabled={readOnly} selectOnFocus onChange={(next, final) => goTo(time.startOf(next) + key.time - time.barStart(key.time), final)} testId="music-lane-bar" />
           <NumberField
             label={t('lane.beat')}
             size="2xs"

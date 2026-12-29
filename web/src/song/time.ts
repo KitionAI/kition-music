@@ -11,10 +11,17 @@ export type Position = { bar: number; beat: number; rest: number }
 /** A line of the grid: the start of a bar, of a beat in it, or of a smaller part. */
 export type Line = { at: number; kind: 'bar' | 'beat' | 'part'; bar: number; beat: number }
 
-/** The last of `all`, which are in order, that has begun; the first when none has. */
+/** The furthest a song goes, in beat units: 65536 quarter notes. */
+export const FURTHEST = 65_536 * QUARTER
+
+/** The last of `all`, which are in order, that has begun; the first when none has. A long ramp has many steps. */
 function begun<T>(all: readonly T[], has: (one: T) => boolean): T {
-  let at = 0
-  while (at + 1 < all.length && has(all[at + 1]!)) at += 1
+  let [at, after] = [0, all.length]
+  while (after - at > 1) {
+    const middle = (at + after) >> 1
+    if (has(all[middle]!)) at = middle
+    else after = middle
+  }
   return all[at]!
 }
 
@@ -75,6 +82,13 @@ export class SongTime {
   barStart(beat: number): number {
     const meter = this.meterAt(beat)
     return meter.start + Math.floor((beat - meter.start) / barOf(meter)) * barOf(meter)
+  }
+
+  /** Where the bar with this number starts: the first one's start before it, and the last one's a song can have after it. */
+  startOf(bar: number): number {
+    const meter = begun(this.meters, (one) => one.bar <= bar)
+    const last = Math.floor((FURTHEST - meter.start) / barOf(meter))
+    return meter.start + Math.max(0, Math.min(Math.round(bar) - meter.bar, last)) * barOf(meter)
   }
 
   /**

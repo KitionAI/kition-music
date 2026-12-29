@@ -4,7 +4,8 @@
 // without those that cannot be had; and a sound that comes while the song plays does not stop it. It stops when
 // the song is over and nothing more is to come, as an export does: a recording with a silence in it and an echo
 // are waited for. A song that takes the place of another does not go on playing where that one was.
-// An export says what of the song is not in its file.
+// An export says what of the song is not in its file. A bar number and an arrangement take no longer than what can
+// be seen of them.
 import { readFileSync } from 'node:fs'
 import { createServer } from 'vite'
 
@@ -221,6 +222,47 @@ try {
     same('a file with all of the song in it needs no word', await said({ over: 0, cut: false }), [])
     const [loud, cut, ...more] = await said({ over: 3, cut: true })
     step('a song too loud for its file and one that sounds on are told of', loud?.includes('3.0 dB too loud') && cut?.includes('30 seconds after the end') && !more.length, `${loud} ${cut}`)
+  }
+
+  // A bar number of any size is answered at once, and is a place in the song.
+  {
+    const bars = new SongTime([[0, 120_000]], [{ start: 0, numerator: 4, denominator: 4 }, { start: 8 * QUARTER, numerator: 3, denominator: 4 }])
+    same('where a bar starts', [1, 2, 3, 4, 6].map((bar) => bars.startOf(bar) / QUARTER), [0, 4, 8, 11, 17])
+    same('no bar is before the first or after the last', [-5, 0, 1e20, Infinity].map((bar) => bars.startOf(bar) / QUARTER), [0, 0, 65_534, 65_534])
+    const many = Array.from({ length: 1_000 }, (_, at) => [at * QUARTER, 60_000 + at * 100])
+    const slow = new SongTime(many, [])
+    const seconds = many.slice(0, 500).reduce((all, [, thousandths]) => all + 60_000 / thousandths, 0)
+    step('a beat after many tempos is when it sounds, and back', Math.abs(slow.seconds(500 * QUARTER) - seconds) < 1e-9 && Math.abs(slow.beat(seconds) - 500 * QUARTER) < 1e-3)
+  }
+
+  // The arrangement draws no more than can be seen, whatever a song repeats.
+  {
+    const [{ draw }, { roughTime }] = await Promise.all(['/src/arrange/draw.ts', '/src/song/time.ts'].map((path) => server.ssrLoadModule(path)))
+    globalThis.window ??= {}
+    /** How many boxes are filled for a clip of `duration` that repeats a pattern `round` long with these notes. */
+    const boxes = (duration, round, notes, { zoom = 1, from = 0 } = {}) => {
+      let count = 0
+      const context = new Proxy({}, { get: (_, name) => (name === 'fillRect' ? () => (count += 1) : name === 'measureText' ? () => ({ width: 20 }) : () => undefined), set: () => true })
+      const clip = { id: 'c', start: 0, duration, pattern: 'p', recording: null, sourceIn: 0, gain: 0, fadeIn: 0, fadeOut: 0, muted: false }
+      const track = { id: 't', name: 'Keys', kind: 'instrument', color: null, clips: [clip] }
+      const pattern = { id: 'p', name: 'Rise', duration: round }
+      const song = { end: duration, tempos: [{ start: 0, bpm: 120, ramp: false }], meters: [{ start: 0, numerator: 4, denominator: 4 }], sections: [], tracks: [track], patterns: [pattern], recordings: [] }
+      const shown = { song, notes: new Map([['p', notes]]), time: roughTime(song), clips: new Set(), section: null, track: null, loop: null, looping: false, preview: {}, peaks: new Map(), hints: {}, missing: () => '' }
+      draw({ getContext: () => context, width: 0, height: 0 }, {}, { zoom, from, top: 0, width: 1_000, height: 400 }, shown, () => 'red')
+      return count
+    }
+    const made = (count, start) => Array.from({ length: count }, (_, at) => ({ id: `n${at}`, start: start(at), duration: 100, pitch: 40 + (at % 40), velocity: 1, muted: false }))
+    const drawn = (duration, round, notes, view) => boxes(duration, round, notes, view) - boxes(duration, round, [], view)
+    const riff = made(16, (at) => (at * QUARTER) / 4)
+    same('every note of a riff that is played four times', drawn(16 * QUARTER, 4 * QUARTER, riff), 64)
+    for (const [name, count] of [
+      ['a pattern shorter than a pixel', drawn(32 * QUARTER, 1, made(1_000, () => 0))],
+      ['many notes in a short pattern', drawn(65_536 * QUARTER, QUARTER, made(10_000, (at) => at), { zoom: 0.02 })],
+      ['many notes in a long one', drawn(1_000 * QUARTER, 64 * QUARTER, made(10_000, (at) => at * 64), { zoom: 0.1 })],
+    ])
+      step(`${name} is drawn as it looks`, count > 0 && count <= 40_000, `${count} boxes`)
+    const far = { zoom: 12, from: 60_000 * QUARTER }
+    step('and a clip as long as the song only where it is in sight', boxes(65_536 * QUARTER, QUARTER, [], far) < 200, `${boxes(65_536 * QUARTER, QUARTER, [], far)} boxes`)
   }
 } catch (error) {
   step('ran to its end', false, error.stack)

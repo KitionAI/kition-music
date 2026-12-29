@@ -10,6 +10,7 @@ import {
   useKitEditorState,
   useKitSession,
   type HostConnection,
+  type KitEngine,
   type KitCanvasHandle,
   type Phrases,
 } from '@kition/base/editor'
@@ -25,6 +26,7 @@ import { useInstruments } from './player/instruments'
 import { usePlayed, usePlayer } from './player/usePlayer'
 import { bringFiles, filesOf, holdsFiles } from './recordings/files'
 import { MidiImport, type ImportMidi } from './recordings/MidiImport'
+import { agentSounds } from './recordings/agent'
 import { useRecordings } from './recordings/useRecordings'
 import { useSounds } from './sound/sounds'
 import { clock, madeTracks } from './song/model'
@@ -48,7 +50,10 @@ const ON_THE_SELECTION: Readonly<Record<string, (music: Music) => Promise<void>>
 export function App({ host, phrase }: { host: HostConnection; phrase: Phrases }) {
   const t = useMemo(() => createKitStrings(CATALOGS, host.init.locale), [host])
   const engine = useMemo(engineManifest, [])
-  const session = useKitSession(host, engine, describe)
+  const opened = useRef<KitEngine | null>(null)
+  const agentAttachments = useMemo(() => agentSounds(host, () => opened.current), [host])
+  const session = useKitSession(host, engine, describe, { agentAttachments })
+  opened.current = session.doc
   const editor = useKitEditorState(session, host, t, 'music', phrase)
   const canvas = useRef<KitCanvasHandle>(null)
   const [zoom, setZoom] = useState(1)

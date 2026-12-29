@@ -92,6 +92,38 @@ fn a_file_of_another_rate_is_as_long() {
     }
 }
 
+/// An agent brings a file's bytes, or says where it is: the page has them read, its host keep them, and the command
+/// name them, so that a draft that is merged into the song leaves no recording behind without its file.
+#[test]
+fn an_agents_file_is_read_before_its_command_names_it() {
+    let mut doc = new();
+    let file = wav(48_000, 2, &noise(RATE));
+    let before = doc.save(None).unwrap();
+    let told = doc.read_recording(&json!({ "name": "Voice", "data": STANDARD.encode(&file), "mimeType": "audio/x-wav" })).unwrap();
+    assert_eq!(told, json!({ "ref": reference(&file), "mime": "audio/x-wav" }));
+    assert!(doc.asset_bytes(&reference(&file)) == file && doc.save(None).unwrap() == before, "it is held and is not in the song");
+    let kept = json!({ "asset": told["ref"], "mime": told["mime"], "size": file.len() });
+    assert_eq!(run(&mut doc, "recording.add", json!({ "name": "Voice", "asset": kept }))["added"], true);
+    // What the command would refuse is refused here.
+    for (params, words) in [
+        (json!({ "name": "Voice", "data": "%" }), "base64"),
+        (json!({ "name": "Voice", "data": STANDARD.encode(b"no sound at all") }), "unsupported-format"),
+        (json!({ "name": "Voice", "data": "", "path": "a.wav" }), "one of `path`, `data` and `asset`"),
+    ] {
+        let error = doc.read_recording(&params).unwrap_err();
+        assert!(error.contains(words), "{error}");
+    }
+
+    let folder = std::env::temp_dir().join(format!("kition-music-{}", std::process::id()));
+    std::fs::create_dir_all(&folder).unwrap();
+    let path = folder.join("Take 2.wav");
+    let file = wav(48_000, 1, &noise(500));
+    std::fs::write(&path, &file).unwrap();
+    let told = doc.read_recording(&json!({ "name": "Take", "path": path })).unwrap();
+    std::fs::remove_dir_all(&folder).unwrap();
+    assert_eq!((&told["ref"], &told["name"]), (&json!(reference(&file)), &json!("Take 2.wav")));
+}
+
 /// As the page brings a file in: the host keeps it, the engine has it before the song names it, and one
 /// step does all.
 #[test]

@@ -4,8 +4,8 @@
 // without those that cannot be had; and a sound that comes while the song plays does not stop it. It stops when
 // the song is over and nothing more is to come, as an export does: a recording with a silence in it and an echo
 // are waited for. A song that takes the place of another does not go on playing where that one was.
-// An export says what of the song is not in its file. A bar number and an arrangement take no longer than what can
-// be seen of them.
+// An export says what of the song is not in its file. A file an agent gives is the host's to keep. A bar number
+// and an arrangement take no longer than what can be seen of them.
 import { readFileSync } from 'node:fs'
 import { createServer } from 'vite'
 
@@ -222,6 +222,50 @@ try {
     same('a file with all of the song in it needs no word', await said({ over: 0, cut: false }), [])
     const [loud, cut, ...more] = await said({ over: 3, cut: true })
     step('a song too loud for its file and one that sounds on are told of', loud?.includes('3.0 dB too loud') && cut?.includes('30 seconds after the end') && !more.length, `${loud} ${cut}`)
+  }
+
+  // A file an agent gives goes to the host, and its command names it: a draft's own engine is gone when it is merged.
+  {
+    const { agentSounds } = await server.ssrLoadModule('/src/recordings/agent.ts')
+    const refOf = (of) => `kition-asset:${of.repeat(64)}`
+    const store = new Map([[refOf('a'), { bytes: Uint8Array.of(1, 2).buffer, mime: 'audio/wav' }]])
+    const asked = []
+    const host = {
+      hasService: () => true,
+      service: async (_, { hash }) => {
+        asked.push(hash[0])
+        return { asset: store.get(`kition-asset:${hash}`) ?? null }
+      },
+    }
+    /** An engine whose song names `named`: it reads a file as the engine does, and holds what it is given. */
+    const engineOf = (...named) => {
+      const held = new Map()
+      const does = {
+        missingAssets: () => JSON.stringify(named.filter((ref) => !held.has(ref))),
+        giveAsset: (ref, bytes) => void held.set(ref, bytes),
+        assetBytes: (ref) => held.get(ref),
+        readRecording: (json) => {
+          const { data, path } = JSON.parse(json)
+          held.set(refOf(data ?? 'c'), Uint8Array.of(7, 8, 9))
+          return JSON.stringify({ ref: refOf(data ?? 'c'), mime: 'audio/flac', ...(path ? { name: path } : {}) })
+        },
+      }
+      return { held, invoke: async (method, ...given) => does[method](...given) }
+    }
+    const [song, draft] = [engineOf(refOf('a')), engineOf(refOf('a'), refOf('f'))]
+    const read = agentSounds(host, () => song)
+    const add = { name: 'Rain', data: 'b', mimeType: 'audio/flac' }
+
+    const one = await read('recording.add', add, draft)
+    same('the bytes an agent gives are kept', one.files.map(({ bytes, mime }) => [[...bytes], mime]), [[[7, 8, 9], 'audio/flac']])
+    same('and its command names them', await one.params([{ asset: refOf('b') }]), { name: 'Rain', asset: { asset: refOf('b') } })
+    const rename = { command: 'song.set', params: { title: 'Rain' } }
+    const steps = await read('edit.steps', { label: 'Rain', steps: [rename, { command: 'recording.add', params: { name: 'Roof', path: 'roof.flac' } }, { command: 'recording.add', params: add }] }, song)
+    same('so are those of several steps', steps.files.map(({ name }) => name ?? null), ['roof.flac', null])
+    same('each in its own', await steps.params(['c', 'b']), { label: 'Rain', steps: [rename, { command: 'recording.add', params: { name: 'Roof', asset: 'c' } }, { command: 'recording.add', params: { name: 'Rain', asset: 'b' } }] })
+    same('what brings no file is left as it is', [await read('recording.add', { name: 'Rain', asset: refOf('b') }, song), await read('track.add', { name: 'Rain' }, draft)], [null, null])
+    same('a draft gets the sounds of its song from the host', [...(draft.held.get(refOf('a')) ?? [])], [1, 2])
+    same('and one the host has not is asked for once', asked, ['a', 'f'])
   }
 
   // A bar number of any size is answered at once, and is a place in the song.

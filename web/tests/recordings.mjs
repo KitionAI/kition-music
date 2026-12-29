@@ -463,4 +463,6 @@ await withEditor(async ({ page, kit, open, at, drag, chooseTrack, clips, says, s
   await drop(bare, spot, [{ name: 'Tone.wav', bytes: tone() }])
   await until(async () => (await said(bare)).length > 0, true)
   step('a host that keeps nothing: refused, and told why', (await said(bare)).some((text) => text.includes('attachments')) && (await heads(bare)).length === before.length, (await said(bare)).join(' | '))
+  const refused = await agent([{ command: 'recording.add', params: { name: 'Tone', data: Buffer.from(tone()).toString('base64') } }]).then(() => 'added', String)
+  step('and so is an agent that gives a file by its bytes', refused.includes('Nothing was added') && !(await inspect()).recordings?.length, refused)
 }, { args: ['--autoplay-policy=no-user-gesture-required'] })

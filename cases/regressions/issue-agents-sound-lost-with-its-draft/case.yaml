@@ -1,0 +1,22 @@
+format: 1
+id: regressions/issue-agents-sound-lost-with-its-draft
+feature: music.recordings
+intent: >-
+  The host keeps an audio file that an agent gives by its bytes or its path before the command runs, and
+  the command names it, in the open song and in a draft alike. A draft gets the sounds of its song from
+  the host. A host that keeps no files refuses the command.
+layer: gate
+dimension: function
+source:
+  kind: synthetic
+  from: "a draft in which an agent adds a sound by its bytes, merged into the open song"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-music-kit, test: recordings, filter: an_agents_file_is_read_before_its_command_names_it }
+  - exec:
+      cmd: [node, web/tests/unit.mjs]
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+  - { actual: "out:exec", compare: exit, value: 0 }
+since: "2026-12-28"

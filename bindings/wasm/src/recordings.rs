@@ -413,6 +413,15 @@ fn type_of(bytes: &[u8]) -> &'static str {
     }
 }
 
+/// A file as a page is told of it.
+fn told(asset: &AssetRef) -> Value {
+    let mut told = json!({ "ref": asset.asset, "mime": asset.mime });
+    if let (Some(name), Some(told)) = (&asset.name, told.as_object_mut()) {
+        told.insert("name".into(), json!(name));
+    }
+    told
+}
+
 fn unavailable(message: impl std::fmt::Display) -> String {
     format!("unavailable: {message}")
 }
@@ -422,15 +431,16 @@ fn bytes_of(samples: impl Iterator<Item = f32>) -> Vec<u8> {
 }
 
 impl MusicDocument {
-    /// `recording.add {name, path | data, mimeType | asset}`.
-    pub(crate) fn add_recording(&mut self, params: &Value, origin: &Origin) -> Result<Value, String> {
+    /// The audio file `recording.add {path | data, mimeType | asset}` is given, and its bytes when the host does not
+    /// keep them.
+    fn file_of(&self, params: &Value) -> Result<(AssetRef, Option<Vec<u8>>), String> {
         let given = |key: &str| params.get(key).filter(|value| !value.is_null());
         let text = |key: &str| given(key).map(|value| value.as_str().ok_or_else(|| invalid(format!("`{key}` must be a string")))).transpose();
         let mime = text("mimeType")?;
         if mime.is_some() && given("data").is_none() {
             return Err(invalid("`mimeType` goes with `data`"));
         }
-        let (asset, bytes) = match (text("path")?, text("data")?, given("asset")) {
+        Ok(match (text("path")?, text("data")?, given("asset")) {
             (Some(path), None, None) => {
                 // One that is too large to be added is read only when it may be one the song has already.
                 let size = kition_kit::host::size(path)?;
@@ -457,7 +467,22 @@ impl MusicDocument {
                 (asset.with_size(size), None)
             }
             _ => return Err(invalid("give the audio file as one of `path`, `data` and `asset`")),
-        };
+        })
+    }
+
+    /// Reads the audio file `recording.add` would add, and holds it until a step names it: `{ref, mime, name?}`. A
+    /// page has its host keep it under this reference first, and then gives the command that in place of the file.
+    pub fn read_recording(&mut self, params: &Value) -> Result<Value, String> {
+        let (asset, bytes) = self.file_of(params)?;
+        if let Some(bytes) = bytes {
+            self.give_asset(&asset.asset, bytes)?;
+        }
+        Ok(told(&asset))
+    }
+
+    /// `recording.add {name, path | data, mimeType | asset}`.
+    pub(crate) fn add_recording(&mut self, params: &Value, origin: &Origin) -> Result<Value, String> {
+        let (asset, bytes) = self.file_of(params)?;
         let hash = asset.hash().unwrap_or_default().to_owned();
         let is_new = !self.shelf.files.contains_key(&hash);
         let model = self.session.model();
@@ -476,7 +501,8 @@ impl MusicDocument {
         self.shelf.give_way(self.session.model(), false);
         self.changed(&damage);
         // Only the host's own reference says that a host keeps the bytes; the song's file carries any other.
-        let carried = given("asset").is_none() && self.shelf.files.get_mut(&hash).is_some_and(|file| !std::mem::replace(&mut file.carried, true));
+        let kept = params.get("asset").is_some_and(|asset| !asset.is_null());
+        let carried = !kept && self.shelf.files.get_mut(&hash).is_some_and(|file| !std::mem::replace(&mut file.carried, true));
         if carried && answer.get("added") == Some(&json!(false)) {
             // The song had the recording and lacked its file, or its file did: there is something to save.
             self.revision += 1;
@@ -593,13 +619,6 @@ impl MusicDocument {
         let mut seen = BTreeSet::new();
         let held = self.model().recordings.iter().map(|recording| &recording.asset);
         let held = held.filter(|asset| self.shelf.bytes(&asset.asset).is_some() && seen.insert(&asset.asset));
-        let told = |asset: &AssetRef| {
-            let mut told = json!({ "ref": asset.asset, "mime": asset.mime });
-            if let (Some(name), Some(told)) = (&asset.name, told.as_object_mut()) {
-                told.insert("name".into(), json!(name));
-            }
-            told
-        };
         held.map(told).collect()
     }
 
@@ -1165,6 +1184,14 @@ mod web {
         #[wasm_bindgen(js_name = missingAssets)]
         pub fn missing_assets(&self) -> String {
             self.0.missing_assets().to_string()
+        }
+
+        /// Reads the audio file of `recording.add`, whose parameters `params` are as JSON, and holds it:
+        /// `{ref, mime, name}` as JSON.
+        #[wasm_bindgen(js_name = readRecording)]
+        pub fn read_recording(&mut self, params: &str) -> Result<String, JsError> {
+            let params = serde_json::from_str(params).map_err(|why| error(why.to_string()))?;
+            self.0.read_recording(&params).map(|told| told.to_string()).map_err(error)
         }
 
         /// Hands the engine a file the host keeps; answers how long it sounds, in ticks.

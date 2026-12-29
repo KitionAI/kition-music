@@ -250,7 +250,9 @@ async fn an_agent_brings_in_an_audio_file() {
     assert_eq!(errors("Missing.kmusic").await[0]["code"], "music.missing-recording");
     let refused = folder.call("music_export", json!({ "path": "Missing.kmusic", "to": "Missing.wav" })).await.unwrap_err();
     assert!(refused.to_string().contains("Voice") && refused.to_string().contains("recording.add"), "{refused}");
-    folder.ok("music_export", json!({ "path": "Missing.kmusic", "to": "Missing.mid" })).await;
+    let notes = folder.ok("music_export", json!({ "path": "Missing.kmusic", "to": "Missing.mid" })).await;
+    let warned = notes["warnings"].to_string();
+    assert!(warned.contains("notes only") && warned.contains("Voice"), "an agent is told what a MIDI file leaves out: {notes}");
     folder.kits.shutdown().await;
 }
 

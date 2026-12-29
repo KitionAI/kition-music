@@ -54,8 +54,6 @@ Every known shortfall of Kition Music, from the feature catalogue. Update the fe
   200,000 notes or 20,000 clips that way keeps them all, and takes no more.
 - **The file of a deleted recording stays in memory for an undo** when no host keeps it, and counts toward the
   1 GB of audio files until the song is saved and opened again.
-- **`music_export` does not pass on a warning:** the answer of `file.export` says which recordings a MIDI file
-  leaves out; the agent tool answers only the file.
 - **A long song is not measured by `music_check`:** it reports `music.measure-pending`, and checks the
   sound after `song.measure` has rendered it.
 - **An export has a largest size:** the editor writes at most 512 MB for one file (about half an hour of

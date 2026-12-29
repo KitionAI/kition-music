@@ -130,6 +130,13 @@ impl Rendering {
         count < samples
     }
 
+    /// Whether something still sounds where it stops, or an instrument still plays a recording. Known once
+    /// [`Rendering::step`] said that was all.
+    #[must_use]
+    pub fn is_cut(&self) -> bool {
+        self.export.is_cut()
+    }
+
     /// How much of it is done, from 0 to 1, but for what dies away after its end.
     #[must_use]
     pub fn progress(&self) -> f64 {

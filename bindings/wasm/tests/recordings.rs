@@ -667,6 +667,12 @@ fn a_one_shot_cut_at_the_end_is_told() {
         // Two seconds of music.
         run(&mut doc, "clip.add", json!({ "track": track, "pattern": pattern, "start": 0 }));
         let seconds = samples(&doc).len() as f64 / 2.0 / RATE as f64;
+        // The export says it itself, at once and in steps.
+        let warned = run(&mut doc, "file.export", json!({ "format": "wav" }))["warnings"][0].clone();
+        let job = doc.export_start(&json!({ "format": "wav" })).unwrap();
+        let last = std::iter::repeat_with(|| doc.export_step(job).unwrap()).find(|report| report["finished"] == true).unwrap();
+        let told = doc.check().into_iter().find(|found| found.code == "music.tail-cut").map(|found| found.message);
+        assert_eq!((warned.as_str(), &last["cut"], &last["over"]), (told.as_deref(), &json!(told.is_some()), &json!(0.0)));
         (seconds, doc.check().into_iter().find(|found| found.code == "music.tail-cut").map(|found| found.message))
     };
     let (seconds, told) = cut(31);

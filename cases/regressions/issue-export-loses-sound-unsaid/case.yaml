@@ -1,0 +1,24 @@
+format: 1
+id: regressions/issue-export-loses-sound-unsaid
+feature: music.sound
+intent: >-
+  An export says what of the song is not in its WAV file: how much louder the song is than the file
+  holds, which distorts it, and that something still sounded where the file stops, 30 seconds after the
+  end. The command says it in its warnings and the editor under its export. Both files were written and
+  nobody was told.
+layer: gate
+dimension: function
+source:
+  kind: synthetic
+  from: "a song louder than a file holds, and one with a recording that plays on long after its end"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-music-kit, test: sound, filter: a_song_too_loud_for_its_file_is_told }
+  - cargo-test: { package: kition-music-kit, test: recordings, filter: a_one_shot_cut_at_the_end_is_told }
+  - exec:
+      cmd: [node, web/tests/unit.mjs]
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+  - { actual: "out:exec", compare: exit, value: 0 }
+since: "2026-12-28"

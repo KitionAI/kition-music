@@ -4,6 +4,7 @@
 // without those that cannot be had; and a sound that comes while the song plays does not stop it. It stops when
 // the song is over and nothing more is to come, as an export does: a recording with a silence in it and an echo
 // are waited for. A song that takes the place of another does not go on playing where that one was.
+// An export says what of the song is not in its file.
 import { readFileSync } from 'node:fs'
 import { createServer } from 'vite'
 
@@ -200,6 +201,26 @@ try {
     player.play()
     step('nor does it wait for what was on its way to the last one', thread.plays)
     old.resolve(true)
+  }
+
+  // An export of sound comes with a word on what is not in the file.
+  {
+    const [{ exportOptions }, { toast }] = await Promise.all([server.ssrLoadModule('/src/exports.ts'), import('@kition/base/editor')])
+    const { RECORDINGS } = await server.ssrLoadModule('/src/strings/recordings.ts')
+    const told = []
+    toast.warning = (words) => told.push(words)
+    const t = (key, values = {}) => (RECORDINGS.en[key] ?? key).replace(/{(\w+)}/g, (_, name) => values[name])
+    /** What a person is told of an export whose last step answers `last`. */
+    const said = async (last) => {
+      const reports = [{ finished: false, progress: 0.5, outputs: [], over: 0, cut: false }, { finished: true, progress: 1, outputs: [], ...last }]
+      const doc = { invoke: async (method) => (method === 'exportStart' ? 1 : method === 'exportStep' ? JSON.stringify(reports.shift()) : '[]') }
+      told.length = 0
+      await exportOptions(t).run({ format: 'wav' }, { signal: new AbortController().signal, progress: () => undefined, editor: { session: { doc } } })
+      return [...told]
+    }
+    same('a file with all of the song in it needs no word', await said({ over: 0, cut: false }), [])
+    const [loud, cut, ...more] = await said({ over: 3, cut: true })
+    step('a song too loud for its file and one that sounds on are told of', loud?.includes('3.0 dB too loud') && cut?.includes('30 seconds after the end') && !more.length, `${loud} ${cut}`)
   }
 } catch (error) {
   step('ran to its end', false, error.stack)

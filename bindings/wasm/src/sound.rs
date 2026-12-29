@@ -262,6 +262,27 @@ pub(crate) struct WavJob {
     files: (usize, usize),
     /// The files that are done and not handed over.
     made: Vec<(String, Vec<u8>)>,
+    lost: Lost,
+}
+
+/// What is heard in the song and is not in the files that are done.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+struct Lost {
+    /// How many dB the song is louder than its file holds, in tenths rounded up; 0 when it is not.
+    over: f64,
+    /// Whether something sounds on where a file ends.
+    cut: bool,
+}
+
+impl Lost {
+    /// A sentence each.
+    fn told(self, depth: Depth) -> Vec<String> {
+        let over = (self.over > 0.0).then(|| {
+            let bits = depth.bytes() * 8;
+            format!("The song is {:.1} dB louder than a file of {bits} bits holds, and distorted where it is: take `bitDepth` 32, or turn the master down.", self.over)
+        });
+        over.into_iter().chain(self.cut.then(|| kition_music_check::TAIL_CUT.to_owned())).collect()
+    }
 }
 
 /// Refuses files that would not fit before anything is rendered.
@@ -322,6 +343,7 @@ impl WavJob {
             waiting,
             running: None,
             made: Vec::new(),
+            lost: Lost::default(),
         })
     }
 
@@ -336,15 +358,18 @@ impl WavJob {
         if self.running.as_mut().is_some_and(|(_, rendering)| rendering.step(PIECE))
             && let Some((name, rendering)) = self.running.take()
         {
-            // The song's own peak is a finding of the check. A stem comes before the master that brings
-            // it down, so nothing else would tell that its file is not all of it.
             let over = 20.0 * rendering.sound.peak().log10();
-            if self.stems && self.depth != Depth::Float32 && over > 0.0 {
+            let is_over = self.depth != Depth::Float32 && over > 0.0;
+            // A stem comes before the master that brings it down: it is not what anybody hears, and added to
+            // the others it would not be the song.
+            if self.stems && is_over {
                 return Err(invalid(format!(
                     "{name:?} is {over:.1} dB louder than a file of {} bits holds: take `bitDepth` 32, or turn the track down and the master up",
                     self.depth.bytes() * 8
                 )));
             }
+            self.lost.over = if is_over { (f64::from(over) * 10.0).ceil() / 10.0 } else { 0.0 };
+            self.lost.cut |= rendering.is_cut();
             self.made.push((format!("{name}.wav"), rendering.sound.into_wav(self.depth, &self.map)?));
             self.files.1 += 1;
         }
@@ -358,18 +383,26 @@ impl WavJob {
 }
 
 impl MusicDocument {
-    /// The song's WAV files, rendered to the end.
-    pub(crate) fn wav_files(&self, params: &Value) -> Result<Vec<(String, Vec<u8>)>, String> {
+    /// The song's WAV files, rendered to the end, and what is not in them.
+    fn wav_files_and_lost(&self, params: &Value) -> Result<(Vec<(String, Vec<u8>)>, Vec<String>), String> {
         let mut job = WavJob::new(self, None, params)?;
         while !job.step()? {}
-        Ok(job.made)
+        Ok((job.made, job.lost.told(job.depth)))
+    }
+
+    pub(crate) fn wav_files(&self, params: &Value) -> Result<Vec<(String, Vec<u8>)>, String> {
+        Ok(self.wav_files_and_lost(params)?.0)
     }
 
     /// `file.export` of WAV files: they are taken with `take_output`.
     pub(crate) fn export_wav(&mut self, params: &Value) -> Result<Value, String> {
-        let files = self.wav_files(params)?;
+        let (files, lost) = self.wav_files_and_lost(params)?;
         self.forget(AT_ONCE);
-        Ok(json!({ "format": "wav", "outputs": self.hand_over(AT_ONCE, files) }))
+        let mut answer = json!({ "format": "wav", "outputs": self.hand_over(AT_ONCE, files) });
+        if let Some(answer) = answer.as_object_mut().filter(|_| !lost.is_empty()) {
+            answer.insert("warnings".into(), json!(lost));
+        }
+        Ok(answer)
     }
 
     /// Gives the files of an export out to be taken.
@@ -398,19 +431,21 @@ impl MusicDocument {
         Ok(self.jobs)
     }
 
-    /// Renders the next second of an export: `{finished, progress, outputs}`, the outputs being the file
-    /// this step finished, if it did. Taken before the next step, no two files are held at a time. The
-    /// song may change meanwhile; the export is of the one it started with.
+    /// Renders the next second of an export: `{finished, progress, outputs, over, cut}`, the outputs being the
+    /// file this step finished, if it did. Taken before the next step, no two files are held at a time. The
+    /// song may change meanwhile; the export is of the one it started with. `over` is how many dB the song is
+    /// louder than the file holds, or 0, and `cut` whether something sounds on where a file ends.
     pub fn export_step(&mut self, job: u64) -> Result<Value, String> {
         let running = self.job.as_mut().filter(|running| running.id == job).ok_or_else(|| format!("not-found: no export {job} is running"))?;
         let (finished, progress, files) = (running.step(), running.progress(), std::mem::take(&mut running.made));
+        let Lost { over, cut } = running.lost;
         if finished != Ok(false) {
             self.job = None;
         }
         if finished.is_err() {
             self.forget(IN_STEPS);
         }
-        Ok(json!({ "finished": finished?, "progress": progress, "outputs": self.hand_over(IN_STEPS, files) }))
+        Ok(json!({ "finished": finished?, "progress": progress, "outputs": self.hand_over(IN_STEPS, files), "over": over, "cut": cut }))
     }
 
     /// Stops an export and forgets what was not taken of it; whether it was running.
@@ -468,7 +503,7 @@ mod web {
             self.0.export_start(&params).map(|job| job as f64).map_err(error)
         }
 
-        /// Renders the next second of an export: `{finished, progress, outputs}` as JSON.
+        /// Renders the next second of an export: `{finished, progress, outputs, over, cut}` as JSON.
         #[wasm_bindgen(js_name = exportStep)]
         pub fn export_step(&mut self, job: f64) -> Result<String, JsError> {
             self.0.export_step(job as u64).map(|report| report.to_string()).map_err(error)

@@ -267,7 +267,7 @@ fn files() -> Vec<KitCommand> {
                     "extension": text("Its extension, without the dot"),
                     "name": text("A name for the file"),
                     "base64": text("The file's bytes, base64; a `.wav` file is in `outputs`"),
-                    "warnings": ids("What is heard in the song and is not in the file, a sentence each"),
+                    "warnings": ids("What is heard in the song and is not in the file, a sentence each: the recordings, of a `.mid` file; of a `.wav` file what is louder than it holds, and what still sounds 30 seconds after the end"),
                     "outputs": list("The `.wav` files, for the host to take", json!({
                         "id": need(not_a_file(text("Names the file for the host"))),
                         "suggestedName": need(text("A name for the file")),

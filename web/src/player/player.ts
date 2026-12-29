@@ -192,7 +192,7 @@ export class Player {
   }
 
   /** The sounds of the song as they are now; each is sent to the audio thread once, and is heard when all of it is there. */
-  setSounds(sounds: readonly PlayedSound[], read: ReadSound): void {
+  setSounds(sounds: readonly PlayedSound[], read: ReadSound | null): void {
     this.sounds = sounds
     this.read = read
     this.behind = false
@@ -227,7 +227,7 @@ export class Player {
 
   /** Plays, when that was asked for and nothing is waited for. */
   private begin(): void {
-    if (!this.waits || !this.node || !this.whole) return
+    if (!this.waits || !this.node || !this.plan || !this.whole) return
     this.waits = false
     this.heard = { ...this.heard, at: this.context?.currentTime ?? 0 }
     this.send({ play: true })
@@ -273,8 +273,8 @@ export class Player {
     node.port.postMessage({ sound: sound.key, frames: sound.frames })
     for (let from = 0; from < sound.frames; from += PART) {
       const part = (await read(sound, from, Math.min(PART, sound.frames - from))).slice().buffer
-      // Another audio thread is told anew.
-      if (this.node !== node || this.noRoom.has(sound.key.join())) return
+      // Another audio thread is told anew; and no song plays it any more once it is closed.
+      if (this.node !== node || this.noRoom.has(sound.key.join()) || !this.read) return
       node.port.postMessage({ part, from }, [part])
       this.underWay += 1
       if (this.underWay >= PARTS) await new Promise<void>((resolve) => (this.goOn = resolve))
@@ -375,6 +375,28 @@ export class Player {
     if (this.state.get().looping) this.sendLoop()
     // Another tempo: the same beat is at another time.
     if (before && Math.abs(before.seconds(beat) - time.seconds(beat)) > 1e-6) this.seek(beat)
+  }
+
+  /** Forgets the song: it is closed, and another may take its place. What is heard of it stops, and its loop is let go of. */
+  reset(): void {
+    for (const [key, { track }] of this.held) {
+      const strip = this.strips.indexOf(track)
+      if (strip >= 0) this.send({ off: [strip, key] })
+    }
+    this.held.clear()
+    this.coming = new Set()
+    this.behind = false
+    this.setSounds([], null)
+    this.setLoop(null)
+    this.halt(0)
+    this.time = null
+    this.plan = null
+    this.refusal = null
+    this.strips = []
+    this.end = 0
+    this.tail = { ask: null, known: null }
+    this.peaks = new Float32Array()
+    this.state.set({ failure: this.fault })
   }
 
   private sample = (beat: number) => Math.round((this.time?.seconds(beat) ?? 0) * this.rate)

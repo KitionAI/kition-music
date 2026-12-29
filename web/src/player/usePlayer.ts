@@ -13,8 +13,10 @@ export function usePlayer(): Player {
 
 /** Gives the player the open song with every change of it, and of the sounds the engine has (`got`). The song's time. */
 export function usePlayed(player: Player, doc: KitEngine | null, change: number, song: Song | null, got: number): SongTime | null {
-  const [time, setTime] = useState<SongTime | null>(null)
+  const [told, setTold] = useState<{ doc: KitEngine; time: SongTime } | null>(null)
   const rate = song?.sampleRate
+  // Before anything tells the player of the next song.
+  useEffect(() => () => player.reset(), [doc, player])
   useEffect(() => {
     if (rate) player.prepare(rate)
   }, [player, rate])
@@ -27,21 +29,21 @@ export function usePlayed(player: Player, doc: KitEngine | null, change: number,
       // The engine says why, after the kind of its error.
       (error: unknown) => ({ plan: null, refusal: (error instanceof Error ? error.message : String(error)).replace(/^[a-z-]+: /, '') }),
     )
-    const told = Promise.all([doc.invoke<string>('songTempos'), made, doc.invoke<string>('playSounds')])
+    const loaded = Promise.all([doc.invoke<string>('songTempos'), made, doc.invoke<string>('playSounds')])
       .then(([tempos, { plan, refusal }, sounds]) => {
         if (!current) return
         const now = new SongTime(JSON.parse(tempos) as [number, number][], known.meters)
-        setTime(now)
+        setTold({ doc, time: now })
         player.load(plan, now, known.tracks.map((track) => track.id), known.end, async () => JSON.parse(await doc.invoke<string>('playTail')) as Tail, refusal)
         player.setSounds(JSON.parse(sounds) as PlayedSound[], (sound, from, frames) => doc.invoke<Uint8Array>('soundPart', sound.recording ?? sound.instrument, from, frames))
       })
       .catch(() => undefined)
     // What is played right after a change is the song with it.
-    player.expect(told.then(() => false))
+    player.expect(loaded.then(() => false))
     return () => {
       current = false
     }
     // `song` is read anew with every change.
   }, [doc, change, player, got]) // eslint-disable-line react-hooks/exhaustive-deps
-  return time ?? (song ? roughTime(song) : null)
+  return told?.doc === doc ? told.time : song ? roughTime(song) : null
 }

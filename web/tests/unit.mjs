@@ -3,7 +3,7 @@
 // thread has every sound of the song, and not before, wherever they are still on their way; it goes on
 // without those that cannot be had; and a sound that comes while the song plays does not stop it. It stops when
 // the song is over and nothing more is to come, as an export does: a recording with a silence in it and an echo
-// are waited for.
+// are waited for. A song that takes the place of another does not go on playing where that one was.
 import { readFileSync } from 'node:fs'
 import { createServer } from 'vite'
 
@@ -168,6 +168,38 @@ try {
     const { jump } = thread.sent.findLast((message) => message.jump)
     for (let at = 0; at < 2; at += 0.02) thread.says({ position: at * RATE, at, jump, peaks: new Float32Array(2) })
     step('a loop goes on through a silence', player.state.get().playing)
+  }
+
+  // Another song takes the place of the one that plays.
+  {
+    const player = await playing([sound(1)])
+    player.setLoop({ start: QUARTER, end: 2 * QUARTER })
+    player.seek(QUARTER)
+    player.play()
+    const release = player.press('lead', 60)
+    const old = later()
+    player.expect(old.promise)
+    step('a song plays in a loop, and a key is held', thread.plays && player.beat() === QUARTER)
+    const before = thread.sent.length
+    player.reset()
+    const { playing: plays, loop, looping } = player.state.get()
+    same('closed, it is silent, at its start and without a loop', [plays, thread.plays, loop, looping, player.beat()], [false, false, null, false, 0])
+    const told = thread.sent.slice(before)
+    same('the audio thread is told so', [told.filter(({ off }) => off).length, told.findLast(({ loop }) => loop)?.loop, told.findLast(({ jump }) => jump)?.seek, told.filter(({ forget }) => forget).length], [1, [0, 0], 0, 1])
+    release()
+    same('a key let go of after it was the last song\'s', thread.sent.filter(({ off }) => off).length, 1)
+
+    player.play()
+    await settled()
+    step('a song that is not there yet is waited for', !thread.plays)
+    player.pause()
+    player.load(new Uint8Array(4), time, ['lead'], 4 * QUARTER, async () => ({ rings: 0, echo: 0 }))
+    player.setSounds([], async () => new Uint8Array(32))
+    await settled()
+    step('the next one does not play by itself', !thread.plays && !player.state.get().playing)
+    player.play()
+    step('nor does it wait for what was on its way to the last one', thread.plays)
+    old.resolve(true)
   }
 } catch (error) {
   step('ran to its end', false, error.stack)

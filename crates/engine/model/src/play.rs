@@ -11,6 +11,14 @@ use crate::timeline::meter_at;
 /// The most notes a track plays: a one-beat pattern under a clip as long as a song is a mistake.
 pub const MAX_PLAYED: usize = 1_000_000;
 
+/// Refuses a song whose tracks play `count` notes together, when that is more than there may be.
+pub(crate) fn check_all_played(count: usize) -> Result<()> {
+    if count > MAX_PLAYED {
+        return Err(invalid(format!("the song would play more than {MAX_PLAYED} notes: clips repeat very short patterns")));
+    }
+    Ok(())
+}
+
 /// A note as it sounds, in beat units from the start of the song.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Played {

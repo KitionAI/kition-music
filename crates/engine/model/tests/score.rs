@@ -326,3 +326,25 @@ fn a_song_without_an_end_of_notes_is_refused() {
     bench.run("clip.add", json!({ "track": "track:lead", "pattern": short, "start": 6 * BAR, "duration": BAR }));
     assert!(score(&bench.model, RATE).unwrap_err().to_string().contains("1000000"));
 }
+
+/// An automation across a long ramp has a point for each step of it: some are played, and more than there is room for
+/// are refused before they are made.
+#[test]
+fn automations_across_a_long_ramp_are_bounded() {
+    let end = 65_536 * QUARTER;
+    let mut bench = Bench::new();
+    bench.run("song.setTempo", json!({ "tempos": [{ "start": 0, "bpm": 240, "ramp": true }, { "start": end - QUARTER, "bpm": 360 }] }));
+    let mut swell = |track: &str, param: &str| {
+        let keys = json!([{ "time": 0, "value": -1 }, { "time": end - QUARTER, "value": 0.5 }]);
+        bench.run("automation.set", json!({ "id": track, "param": param, "keys": keys }));
+        score(&bench.model, 48_000)
+    };
+    let steps = 4 * 65_535;
+    assert_eq!(swell("track:lead", "volume").unwrap().mix.strips[0].volume_db.keys.len(), steps + 1);
+    for (track, param) in [("lead", "pan"), ("bass", "volume"), ("bass", "pan"), ("room", "volume"), ("room", "pan")] {
+        assert!(swell(&format!("track:{track}"), param).is_ok(), "{track} {param}");
+    }
+    assert!(swell("track:master", "volume").is_ok(), "seven of them");
+    let refused = swell("track:master", "pan").unwrap_err().to_string();
+    assert!(refused.contains("automations") && refused.contains("2000000 points") && refused.contains("shorten the ramps"), "{refused}");
+}

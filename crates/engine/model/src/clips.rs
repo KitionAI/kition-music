@@ -1,5 +1,7 @@
 //! Clips: which pattern or which recording plays when.
 
+use std::collections::{BTreeSet, HashMap, HashSet};
+
 use kition_kit::kdm::ObjectId;
 use kition_music_kdm::{Clip, MAX_BEATS, Pattern, Track, TrackKind, root_id, types};
 use serde_json::{Value, json};
@@ -22,6 +24,12 @@ fn clip<'a>(edit: &Edit<'a, '_>, id: &ObjectId) -> Result<(&'a Track, &'a Clip)>
 
 /// Whether a track has room from `start` to `end`, the clips `own` left out.
 pub(crate) fn check_room(track: &Track, own: &[&ObjectId], start: i64, end: i64) -> Result<()> {
+    check_ends(track, end)?;
+    check_free(track, &|id| own.contains(&id), start, end)
+}
+
+/// Whether a clip on a track may end at `end`, whatever else is on it.
+fn check_ends(track: &Track, end: i64) -> Result<()> {
     if !track.kind.has_clips() {
         return Err(invalid(format!(
             "the track {:?} is of kind {}: only tracks of kind instrument or audio play clips",
@@ -32,7 +40,12 @@ pub(crate) fn check_room(track: &Track, own: &[&ObjectId], start: i64, end: i64)
     if end > MAX_BEATS {
         return Err(invalid("the clip would end after 65536 quarter notes, the most a song has"));
     }
-    let over = track.clips.iter().filter(|clip| !own.contains(&&clip.id)).find(|clip| {
+    Ok(())
+}
+
+/// Whether nothing but the clips `own` tells of is on a track from `start` to `end`.
+fn check_free(track: &Track, own: &dyn Fn(&ObjectId) -> bool, start: i64, end: i64) -> Result<()> {
+    let over = track.clips.iter().filter(|clip| !own(&clip.id)).find(|clip| {
         let (from, to) = (clip.start.units(), clip.start.units() + clip.duration.units());
         start < to && from < end
     });
@@ -178,8 +191,19 @@ pub fn move_clips(edit: &mut Edit<'_, '_>, given: Params<'_>) -> Result<Value> {
     let start_by = given.distance("startBy")?.unwrap_or(0);
     let to = given.opt_id("track")?.map(|id| track(edit, &id)).transpose()?;
     let ids = given.ids("ids")?;
-    let held = ids.iter().map(|id| clip(edit, id)).collect::<Result<Vec<_>>>()?;
-    let own: Vec<&ObjectId> = ids.iter().collect();
+    // All clips of a song may move at once, so each is looked up among the others and not searched for.
+    let all: HashMap<&ObjectId, (&Track, &Clip)> =
+        edit.model.tracks.iter().flat_map(|track| track.clips.iter().map(move |clip| (&clip.id, (track, clip)))).collect();
+    let held = ids.iter().map(|id| all.get(id).copied().ok_or_else(|| missing(types::CLIP, id))).collect::<Result<Vec<_>>>()?;
+    let own: HashSet<&ObjectId> = ids.iter().collect();
+    // From where to where the clips that stay on a track are, in order.
+    let staying = |track: &Track| {
+        let staying = track.clips.iter().filter(|clip| !own.contains(&clip.id));
+        let mut places: Vec<(i64, i64)> = staying.map(|clip| (clip.start.units(), clip.start.units() + clip.duration.units())).collect();
+        places.sort_unstable();
+        places
+    };
+    let mut stay: HashMap<&ObjectId, Vec<(i64, i64)>> = HashMap::new();
     let mut places: Vec<(&ObjectId, i64, i64)> = Vec::with_capacity(held.len());
     for (from, clip) in &held {
         let target = to.unwrap_or(from);
@@ -190,24 +214,35 @@ pub fn move_clips(edit: &mut Edit<'_, '_>, given: Params<'_>) -> Result<Value> {
         if target.kind != from.kind && target.kind.has_clips() {
             check_played(target, clip.recording.is_some())?;
         }
-        check_room(target, &own, start, start + clip.duration.units())?;
-        places.push((&target.id, start, start + clip.duration.units()));
+        let end = start + clip.duration.units();
+        check_ends(target, end)?;
+        let beside = stay.entry(&target.id).or_insert_with(|| staying(target));
+        if beside.get(beside.partition_point(|(_, to)| *to <= start)).is_some_and(|(from, _)| *from < end) {
+            check_free(target, &|id| own.contains(id), start, end)?;
+        }
+        places.push((&target.id, start, end));
     }
     places.sort();
     if places.windows(2).any(|pair| matches!(pair, [(a, _, end), (b, start, _)] if a == b && start < end)) {
         return Err(given.wrong("track", "would put two of these clips over each other"));
     }
     let timing = timing_for(edit, held.iter().map(|(_, clip)| *clip))?;
-    for (from, clip) in held {
+    for (_, clip) in &held {
         let start = clip.start.units() + start_by;
         edit.put(&clip.id, "start", json!(start))?;
         edit.put(&clip.id, "sourceIn", json!(source_in_at(timing.as_ref(), clip, start)))?;
-        if let Some(to) = to.filter(|to| to.id != from.id) {
-            if let Some(at) = edit.tx.list_items(&from.id, "clips")?.iter().position(|id| *id == clip.id) {
-                edit.tx.list_remove(&from.id, "clips", at)?;
+    }
+    if let Some(to) = to {
+        let others = held.iter().filter(|(from, _)| from.id != to.id);
+        for from in others.clone().map(|(from, _)| &from.id).collect::<BTreeSet<_>>() {
+            let clips = edit.tx.list_items(from, "clips")?;
+            for (at, _) in clips.iter().enumerate().rev().filter(|(_, id)| own.contains(*id)) {
+                edit.tx.list_remove(from, "clips", at)?;
             }
-            let at = edit.tx.list_items(&to.id, "clips")?.len();
-            edit.tx.list_insert(&to.id, "clips", at, &clip.id)?;
+        }
+        let count = edit.tx.list_items(&to.id, "clips")?.len();
+        for (at, (_, clip)) in others.enumerate() {
+            edit.tx.list_insert(&to.id, "clips", count + at, &clip.id)?;
         }
     }
     Ok(json!({}))

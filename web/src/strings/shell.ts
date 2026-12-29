@@ -103,6 +103,7 @@ export const SHELL = words({
     'the song was refused': '播放器无法播放这首歌',
     'the audio files are too long together to all be played here': '音频文件加起来太长，无法全部播放',
     'the song needs more memory for its effects than the player has. Remove or shorten a delay or a reverb.': '这首歌的效果需要的内存超过了播放器的上限，请移除或缩短一个延迟或混响。',
+    'the automations of the song take more than 2000000 points to play, one for each step of a tempo ramp they go across: shorten the ramps, or take some automations out': '这首歌的自动化需要的点超过了 2000000 个（经过渐变速度时每一级一个），请缩短速度渐变，或移除一些自动化',
     'the effects of the song take more than 512 MB of memory: take some out or switch some off, or send several tracks to one effect on a submix': '这首歌的效果占用的内存超过了 512 MB，请移除或关闭一些，或把几条轨道发送到编组上的同一个效果',
   },
 })

@@ -3,6 +3,7 @@
 //! The score has nothing of the song's beats, bars, swing or repeated clips left in it: they are
 //! worked out here, so what plays the score is the same for a song and for any other timeline.
 
+use std::cell::Cell;
 use std::collections::BTreeMap;
 
 use kition_kit::kdm::ObjectId;
@@ -15,7 +16,7 @@ use kition_music_kdm::{Automation, BEATS_PER_QUARTER, Beat, Clip, Key, Recording
 use serde_json::{Value, json};
 
 use crate::params::{Result, invalid};
-use crate::play::{MAX_PLAYED, continues, heard_at_all, played};
+use crate::play::{check_all_played, continues, heard_at_all, played};
 use crate::sounds::{Family, Sound, find};
 use crate::timeline::{clock, tempo_steps, value_at};
 
@@ -151,7 +152,8 @@ fn holds_too_many(notes: &[PartNote]) -> bool {
 /// left out, as is a track that plays into one that is not there; `music_check` tells of them. A song
 /// that takes more than what plays it has room for is refused here, in words for the person.
 pub fn score(model: &SongModel, sample_rate: u32) -> Result<Score> {
-    let time = Time { timing: model.map.timing().map_err(invalid)?, steps: tempo_steps(&model.map), rate: i128::from(sample_rate) };
+    let time =
+        Time { timing: model.map.timing().map_err(invalid)?, steps: tempo_steps(&model.map), rate: i128::from(sample_rate), points: Cell::new(0) };
     if time.timing.tick_at(model.end()).is_err() {
         return Err(invalid("the song lasts longer than 9.8 hours, the most there is a time for"));
     }
@@ -180,9 +182,7 @@ pub fn score(model: &SongModel, sample_rate: u32) -> Result<Score> {
         };
         let notes = notes(model, &time, track)?;
         count += notes.len();
-        if count > MAX_PLAYED {
-            return Err(invalid(format!("the song would play more than {MAX_PLAYED} notes: clips repeat very short patterns")));
-        }
+        check_all_played(count)?;
         if holds_too_many(&notes) {
             return Err(invalid(format!(
                 "the track {:?} holds more than {MAX_HELD} notes at once: shorten them, or give some of them to another track",
@@ -202,6 +202,11 @@ pub fn score(model: &SongModel, sample_rate: u32) -> Result<Score> {
                 instrument.recording.as_ref().and_then(|id| model.recording(id)).map(|recording| sound_key(recording, sample_rate))
             },
         });
+    }
+    if time.points.get() > MAX_POINTS {
+        return Err(invalid(format!(
+            "the automations of the song take more than {MAX_POINTS} points to play, one for each step of a tempo ramp they go across: shorten the ramps, or take some automations out"
+        )));
     }
     if mix.memory(sample_rate as f32) > MAX_MEMORY {
         return Err(too_many_effects());
@@ -431,9 +436,21 @@ struct Time {
     /// Where the tempo changes, a ramp step by step.
     steps: Vec<(i64, u32)>,
     rate: i128,
+    /// How many points the lanes made so far have.
+    points: Cell<usize>,
 }
 
+/// The most points of all the lanes of a song. One that is over it is refused, and none are made beyond it: every
+/// automation across a long tempo ramp has a point for each of its steps.
+const MAX_POINTS: usize = 2_000_000;
+
 impl Time {
+    /// Counts so many points more; whether there is room for them.
+    fn has_room(&self, more: usize) -> bool {
+        self.points.set(self.points.get().saturating_add(more));
+        self.points.get() <= MAX_POINTS
+    }
+
     /// The sample nearest to when a beat sounds. A key may lie after all there is a time for, though the
     /// song may not: it is at the last there is, not at the start.
     fn sample(&self, beat: i64) -> u64 {
@@ -469,6 +486,9 @@ impl Time {
     /// An automation over samples. A line over beats bends where the tempo changes, so it gets a point
     /// at each change; a curve that a change cuts is drawn by a point every 16th note.
     fn lane(&self, value: f64, keys: &[Key]) -> Lane {
+        if !self.has_room(keys.len()) {
+            return Lane::fixed(value as f32);
+        }
         let mut points = Vec::with_capacity(keys.len());
         for (at, key) in keys.iter().enumerate() {
             let start = key.time.units();
@@ -489,6 +509,10 @@ impl Time {
             if changes.is_empty() {
                 put(start, key.value, bezier.map_or(Curve::Line, Curve::Bezier));
                 continue;
+            }
+            let sixteenths = if bezier.is_some() { (end - start) / (BEATS_PER_QUARTER / 4) } else { 0 };
+            if !self.has_room(changes.len() + usize::try_from(sixteenths).unwrap_or(0)) {
+                return Lane::fixed(value as f32);
             }
             let mut beats: Vec<i64> = changes.iter().map(|(step, _)| *step).collect();
             if bezier.is_some() {

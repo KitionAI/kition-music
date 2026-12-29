@@ -13,7 +13,7 @@ use crate::clips::check_count;
 use crate::counts::Counts;
 use crate::notes::{MAX_NOTES_IN_PATTERN, MAX_PATTERNS, check_total};
 use crate::params::{Result, invalid, typed};
-use crate::play::{heard, played};
+use crate::play::{check_all_played, heard, played};
 use crate::song::{MAX_MAP, bar_line_before, check_sections};
 use crate::timeline::{RAMP_STEP, meter_at, tempo_steps};
 use crate::tracks::{DB, MAX_TRACKS};
@@ -128,10 +128,15 @@ const MINORS: [&str; 15] = ["aFlat", "eFlat", "bFlat", "f", "c", "g", "d", "a", 
 pub fn export(model: &SongModel) -> Result<MidiSong> {
     let on = heard(model);
     let mut tracks = Vec::new();
+    let mut count = 0;
     for track in model.tracks.iter().filter(|track| track.kind == TrackKind::Instrument && on.get(&track.id) == Some(&true)) {
         let kind = track.instrument.as_ref().map_or("", |instrument| instrument.kind.as_str());
         let drums = KITS.iter().any(|(of, ..)| *of == kind);
-        let notes = played(model, track)?
+        let notes = played(model, track)?;
+        // As many as can be heard, all the tracks together.
+        count += notes.len();
+        check_all_played(count)?;
+        let notes = notes
             .into_iter()
             .map(|note| MidiNote {
                 start: note.start as u64,

@@ -257,6 +257,21 @@ fn a_ramp_is_written_as_steps() {
     assert!((micros / 1e6 - ticks as f64 / SECOND as f64).abs() < 1e-3, "{micros}");
 }
 
+/// A file has at most as many notes as a song plays, all its tracks together.
+#[test]
+fn a_file_has_no_more_notes_than_a_song_plays() {
+    let mut bench = Bench::new();
+    let notes: Vec<Value> = (0..100).map(|at| json!({ "start": 0, "duration": 100, "pitch": at + 20 })).collect();
+    let pattern = bench.run("pattern.add", json!({ "name": "Wall", "duration": QUARTER, "notes": notes }))["id"].clone();
+    for track in ["track:lead", "track:bass"] {
+        bench.run("clip.add", json!({ "track": track, "pattern": pattern, "start": 6 * BAR, "duration": 6_000 * QUARTER }));
+    }
+    let refused = midi::export(&bench.model).unwrap_err().to_string();
+    assert!(refused.contains("more than 1000000 notes"), "{refused}");
+    bench.run("track.set", json!({ "id": "track:bass", "muted": true }));
+    assert_eq!(midi::export(&bench.model).unwrap().tracks[0].notes.len(), 600_000 + 9);
+}
+
 /// A file has the steps of a ramp, which are more than a song has tempos where it is long. It is a ramp again in the
 /// song that is made of it, which sounds the same and is changed as any other.
 #[test]

@@ -712,3 +712,37 @@ fn a_song_made_longer_keeps_to_the_most_keys_and_tempos() {
     bench.run("song.setMeter", json!({ "meters": meters }));
     bench.run("song.fit", fit);
 }
+
+/// As many clips as a song has are moved at once, in time and to another track, or refused for the one in the way.
+#[test]
+fn all_clips_of_a_song_move_in_a_moment() {
+    let mut state = song();
+    write(&mut state, |tx| {
+        for (track, clips) in [("lead", ["c1", "c2"].as_slice()), ("bass", &["c3"])] {
+            for name in clips {
+                tx.list_remove(&id(track), "clips", 0).unwrap();
+                tx.delete(&id(name)).unwrap();
+            }
+        }
+        for at in 0..20_000 {
+            let clip = tx.create("Clip", kition_music_kdm::fields(clip(at * 100, 60, "riff"))).unwrap();
+            tx.list_insert(&id("lead"), "clips", at as usize, &clip).unwrap();
+        }
+    });
+    state.take_changed();
+    let mut model = kition_music_kdm::SongModel::read(&state).unwrap();
+    let starts = |model: &kition_music_kdm::SongModel, track: &str| {
+        let clips = &model.track(&id(track)).unwrap().clips;
+        (clips.len(), clips.first().map(|clip| clip.start.units()), clips.last().map(|clip| clip.start.units()))
+    };
+    let ids: Vec<String> = model.track(&id("lead")).unwrap().clips.iter().map(|clip| format!("clip:{}", clip.id.as_str())).collect();
+    let begun = std::time::Instant::now();
+    // All but the last one, which is where the one before it would go.
+    let refused = quick(&mut state, &mut model, "clip.move", json!({ "ids": &ids[..19_999], "startBy": 50 })).unwrap_err();
+    assert!(refused.contains(&ids[19_999]) && refused.contains("do not overlap"), "{refused}");
+    quick(&mut state, &mut model, "clip.move", json!({ "ids": ids, "startBy": 50 })).unwrap();
+    assert_eq!(starts(&model, "lead"), (20_000, Some(50), Some(1_999_950)));
+    quick(&mut state, &mut model, "clip.move", json!({ "ids": ids, "startBy": -50, "track": "track:bass" })).unwrap();
+    assert_eq!((starts(&model, "lead"), starts(&model, "bass")), ((0, None, None), (20_000, Some(0), Some(1_999_900))));
+    assert!(begun.elapsed().as_secs() < 120, "{:?}", begun.elapsed());
+}

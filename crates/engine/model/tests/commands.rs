@@ -243,6 +243,31 @@ fn notes_change_move_and_snap() {
     bench.refuses("note.quantize", json!({ "grid": QUARTER }), &["pattern", "ids"]);
 }
 
+/// Moving notes leaves none past the end of its pattern, where it is kept and not heard, and moves none when
+/// one would be. One that a shorter pattern left there comes back.
+#[test]
+fn a_moved_note_stays_in_its_pattern() {
+    let mut bench = Bench::new();
+    let all = json!(["note:n0", "note:n1", "note:n2"]);
+    let before = notes(&bench, "riff");
+    let length = bench.model.pattern(&id("riff")).unwrap().duration.units();
+    let last = before.iter().map(|note| note.0).max().unwrap();
+    bench.refuses("note.move", json!({ "ids": all, "startBy": length - last }), &["startBy", "past the end", "pattern.set"]);
+    bench.refuses("note.move", json!({ "ids": ["note:n0"], "startBy": length }), &["ids[0]", "starts at 0,", "at 4"]);
+    assert_eq!(notes(&bench, "riff"), before);
+    bench.run("note.move", json!({ "ids": all, "startBy": length - last - 1 }));
+    assert_eq!(notes(&bench, "riff").last().unwrap().0, length - 1);
+    bench.run("note.move", json!({ "ids": all, "startBy": 1 - length + last }));
+    assert_eq!(notes(&bench, "riff"), before);
+
+    bench.run("pattern.set", json!({ "id": "pattern:riff", "duration": QUARTER }));
+    bench.run("note.move", json!({ "ids": ["note:n2"], "pitchBy": 1 }));
+    bench.refuses("note.move", json!({ "ids": ["note:n2"], "startBy": 1 }), &["past the end", "at 1"]);
+    bench.run("note.move", json!({ "ids": ["note:n2"], "startBy": -QUARTER }));
+    bench.run("note.move", json!({ "ids": ["note:n2"], "startBy": -QUARTER }));
+    assert_eq!(notes(&bench, "riff").iter().filter(|note| note.0 < QUARTER).count(), 2);
+}
+
 /// A late note goes to the last line of its pattern, not onto the end, where it would no longer be heard.
 #[test]
 fn a_snapped_note_stays_in_its_pattern() {

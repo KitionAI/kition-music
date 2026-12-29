@@ -2,8 +2,8 @@
 // A WAV file is let go of over the arrangement: it gets a track, its clip shows its shape and is heard;
 // the host keeps its bytes, and has them again when the song is opened. A copy of a part of it plays the
 // same part at another tempo. A sampler plays it. What is no sound, or cannot be read, and a host that keeps
-// nothing, are told, and the other files come in. Files that are read while the song is opened anew are not
-// put into the new one. A sound the engine let go of is given to it again when an undo brings it back, also
+// nothing, are told, and the other files come in. One let go of on a track's name comes in as well. Files that
+// are read while the song is opened anew are not put into the new one. A sound the engine let go of is given to it again when an undo brings it back, also
 // when it was refused in between, while the song did not name it. One it refuses while the song does is not
 // given again after every change, and its clip says so, as does one whose file is not as long as the song says.
 // A long one goes to the audio thread as that takes it, a few parts at a time.
@@ -46,11 +46,9 @@ await withEditor(async ({ page, kit, open, at, drag, chooseTrack, clips, says, s
   const undo = () => page.keyboard.press(process.platform === 'darwin' ? 'Meta+z' : 'Control+z')
   const heads = (frame = kit) => frame.locator('.music-head-name').allInnerTexts()
   const said = (frame = kit) => frame.locator('.kui-toast').allInnerTexts()
-  /** Lets go of files at a point of the page, as a person who drags them in. */
-  const drop = async (frame, point, files) => {
-    const surface = frame.getByTestId('music-canvas')
-    const box = await surface.boundingBox()
-    await surface.evaluate(
+  /** Lets go of files over a part of the page, `x` and `y` from its corner, as a person who drags them in. */
+  const letGo = (part, files, x = 5, y = 5) =>
+    part.evaluate(
       (element, { x, y, files: all }) => {
         const data = new DataTransfer()
         for (const { name, bytes } of all) data.items.add(new File([new Uint8Array(bytes)], name))
@@ -58,8 +56,13 @@ await withEditor(async ({ page, kit, open, at, drag, chooseTrack, clips, says, s
         const about = { bubbles: true, cancelable: true, dataTransfer: data, clientX: left + x, clientY: top + y }
         for (const kind of ['dragover', 'drop']) element.dispatchEvent(new DragEvent(kind, about))
       },
-      { x: point.x - box.x, y: point.y - box.y, files },
+      { x, y, files },
     )
+  /** Lets go of files at a point of the page, over the arrangement. */
+  const drop = async (frame, point, files) => {
+    const surface = frame.getByTestId('music-canvas')
+    const box = await surface.boundingBox()
+    await letGo(surface, files, point.x - box.x, point.y - box.y)
   }
   /** The colour of the arrangement at a point of the page. */
   const colour = async (point, frame = kit) => {
@@ -458,6 +461,11 @@ await withEditor(async ({ page, kit, open, at, drag, chooseTrack, clips, says, s
   await long.getByTestId('music-play').click()
   await says('goes to the audio thread whole', async () => [(await handed()).whole, (await handed()).underWay], [1, 0])
   step('and no more than two parts of it at once', (await handed()).sent > 20 && (await handed()).most <= 2, JSON.stringify(await handed()))
+
+  // A track's name has no place in time: the file begins where the song is, on a track after it.
+  const named = await open()
+  await letGo(named.getByTestId('music-head').filter({ hasText: 'Lead' }).first(), [{ name: 'Tone.wav', bytes: tone() }])
+  await says('a file let go of on the name of a track', () => heads(named), [...before.slice(0, 4), 'Tone', ...before.slice(4)])
 
   const bare = await open('&assets=0')
   await drop(bare, spot, [{ name: 'Tone.wav', bytes: tone() }])

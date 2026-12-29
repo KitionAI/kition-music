@@ -4,7 +4,9 @@ import { ContextMenu, MenuItem, MenuSeparator, RenameField, type ContextMenuPoin
 import { useMusic, useView } from '../music'
 import { useHeard } from '../mixer/useHeard'
 import type { Track } from '../song/model'
+import { bringFiles, filesOf, holdsFiles } from '../recordings/files'
 import { trackColour } from '../song/colour'
+import { snapped } from '../song/time'
 import { kindName } from '../sound/kindName'
 import { AddTrack } from './AddTrack'
 import { ColourMenu } from './ColourMenu'
@@ -40,7 +42,7 @@ function Level({ track, colour }: { track: Track; colour: string }) {
   )
 }
 
-function Head({ track, onMenu, onDrop }: { track: Track; onMenu: (track: Track, at: ContextMenuPoint) => void; onDrop: (moved: string, before: Track) => void }) {
+function Head({ track, onMenu, onDrop }: { track: Track; onMenu: (track: Track, at: ContextMenuPoint) => void; onDrop: (dropped: DataTransfer, on: Track) => void }) {
   const { song, sounds, run, view, readOnly, phrase, t } = useMusic()
   const chosen = useView((shown) => shown.track === track.id)
   const [name, setName] = useState<string | null>(null)
@@ -65,7 +67,7 @@ function Head({ track, onMenu, onDrop }: { track: Track; onMenu: (track: Track, 
       }}
       onDragStart={(event: DragEvent) => event.dataTransfer.setData('text/kition-track', track.id)}
       onDragOver={(event) => {
-        if (!event.dataTransfer.types.includes('text/kition-track')) return
+        if (readOnly || !(event.dataTransfer.types.includes('text/kition-track') || holdsFiles(event.dataTransfer))) return
         event.preventDefault()
         setOver(true)
       }}
@@ -73,7 +75,7 @@ function Head({ track, onMenu, onDrop }: { track: Track; onMenu: (track: Track, 
       onDrop={(event) => {
         event.preventDefault()
         setOver(false)
-        onDrop(event.dataTransfer.getData('text/kition-track'), track)
+        if (!readOnly) onDrop(event.dataTransfer, track)
       }}
     >
       <Level track={track} colour={trackColour(song, track)} />
@@ -113,7 +115,9 @@ function Head({ track, onMenu, onDrop }: { track: Track; onMenu: (track: Track, 
 
 export function TrackHeads({ rows }: { rows: Ref<HTMLDivElement> }) {
   const music = useMusic()
-  const { song, run, view, readOnly, t } = music
+  const { song, time, player, run, view, readOnly, t } = music
+  const now = useRef(music)
+  now.current = music
   const [menu, setMenu] = useState<{ track: Track; at: ContextMenuPoint } | null>(null)
   const close = () => setMenu(null)
   const track = menu ? song.tracks.find((one) => one.id === menu.track.id) : undefined
@@ -132,8 +136,11 @@ export function TrackHeads({ rows }: { rows: Ref<HTMLDivElement> }) {
               key={one.id}
               track={one}
               onMenu={(chosen, place) => setMenu({ track: chosen, at: place })}
-              onDrop={(moved, before) => {
-                if (moved && moved !== before.id) void run('track.move', { id: moved, ...(before.kind === 'master' ? {} : { before: before.id }) })
+              onDrop={(dropped, on) => {
+                const moved = dropped.getData('text/kition-track')
+                // A name has no place in time: files begin where the song is, as they do beside the arrangement.
+                if (holdsFiles(dropped)) void bringFiles(() => now.current, filesOf(dropped), on.id, snapped(time, player.beat(), view.get().grid))
+                else if (moved && moved !== on.id) void run('track.move', { id: moved, ...(on.kind === 'master' ? {} : { before: on.id }) })
               }}
             />
           ))}

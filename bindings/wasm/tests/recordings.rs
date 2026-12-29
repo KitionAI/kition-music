@@ -368,6 +368,17 @@ fn a_missing_file_nobody_hears_is_told_as_that() {
     run(&mut open, "track.set", json!({ "id": track, "muted": false }));
     run(&mut open, "clip.set", json!({ "id": clip, "muted": true }));
     assert!(is_measured(&mut open), "a muted clip");
+    // Beside a track that is solo, one is heard that is solo itself: muted too, in what it sends before its fader.
+    run(&mut open, "clip.set", json!({ "id": clip, "muted": false }));
+    run(&mut open, "send.set", json!({ "id": send, "preFader": true }));
+    let other = run(&mut open, "track.add", json!({ "name": "Keys" }))["id"].clone();
+    run(&mut open, "track.set", json!({ "id": other, "solo": true }));
+    run(&mut open, "track.set", json!({ "id": track, "muted": true }));
+    assert!(is_measured(&mut open), "another is solo");
+    run(&mut open, "track.set", json!({ "id": track, "solo": true }));
+    assert!(!is_measured(&mut open), "muted, solo and sent before the fader");
+    run(&mut open, "track.set", json!({ "id": room, "muted": true }));
+    assert!(is_measured(&mut open), "sent to what is muted");
 }
 
 #[test]

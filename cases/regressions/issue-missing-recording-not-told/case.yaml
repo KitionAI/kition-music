@@ -1,0 +1,19 @@
+format: 1
+id: regressions/issue-missing-recording-not-told
+feature: music.recordings
+intent: >-
+  A track that is muted and solo is heard in what it sends before its fader. A recording on it that is
+  not there keeps the song from being measured and exported, as it does on a track one hears; the file
+  of the export was written without it and nobody was told.
+layer: gate
+dimension: function
+source:
+  kind: synthetic
+  from: "a song that names a recording whose file no host has"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-music-kit, test: recordings, filter: a_missing_file_nobody_hears_is_told_as_that }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-28"

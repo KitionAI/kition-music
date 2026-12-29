@@ -139,11 +139,8 @@ pub fn end_of(timing: &Timing, start: i64, source_in: i64, duration: Tick) -> Re
 /// The recordings that are heard: of the tracks that are, or are in what they send, and that have a clip
 /// that is not muted. Without the file of one of them the song cannot be heard as it is.
 pub fn heard_of(model: &SongModel) -> impl Iterator<Item = &Recording> {
-    let heard = play::heard(model);
-    let plays = move |track: &&Track| {
-        let is_heard = heard.get(&track.id) == Some(&true) || play::sent(model, track);
-        is_heard && track.clips.iter().any(|clip| !clip.muted)
-    };
+    let heard = play::heard_at_all(model);
+    let plays = move |track: &&Track| heard.get(&track.id) == Some(&true) && track.clips.iter().any(|clip| !clip.muted);
     model.tracks.iter().filter(plays).flat_map(|track| played_by(model, track))
 }
 

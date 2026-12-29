@@ -135,35 +135,35 @@ pub fn played(model: &SongModel, track: &Track) -> Result<Vec<Played>> {
     Ok(out)
 }
 
-/// Whether a track is heard in what it sends, though not itself: beside a solo reverb, what is sent
-/// there still rings, and what is sent before the fader is sent of a muted track too.
-pub fn sent(model: &SongModel, track: &Track) -> bool {
-    let solo = model.tracks.iter().any(|track| track.solo);
-    let there = |id: &Option<ObjectId>| id.as_ref().and_then(|id| model.track(id));
-    let sends = |of: &'_ Track| -> Vec<&Track> {
-        of.sends.iter().filter(|send| send.pre_fader || !of.muted).filter_map(|send| there(&send.submix)).collect()
-    };
-    let mut waiting = sends(track);
-    let mut seen: Vec<&ObjectId> = Vec::new();
-    while let Some(at) = waiting.pop() {
-        if seen.contains(&&at.id) {
-            continue;
-        }
-        seen.push(&at.id);
-        waiting.extend(sends(at));
-        if !at.muted {
-            if if solo { at.solo } else { at.output.is_none() } {
-                return true;
-            }
-            waiting.extend(there(&at.output));
-        }
-    }
-    false
-}
-
 /// The tracks that are heard: not muted, and when any is solo, only those that are, with what plays
 /// into them and what they play into.
 pub fn heard(model: &SongModel) -> BTreeMap<&ObjectId, bool> {
     let heard = crate::score::routes(model).heard();
     model.tracks.iter().zip(heard).map(|(track, heard)| (&track.id, heard && !track.muted)).collect()
+}
+
+/// The tracks that are heard, themselves or only in what they send: beside a solo reverb, what is sent there
+/// still rings, and what is sent before the fader is sent of a muted track too, also of one that is solo.
+pub fn heard_at_all(model: &SongModel) -> BTreeMap<&ObjectId, bool> {
+    let (ways, master) = crate::score::open_ways(model);
+    // What plays into each strip in a way that something comes along.
+    let mut into: Vec<Vec<usize>> = vec![Vec::new(); ways.len()];
+    for (from, (ways, track)) in ways.iter().zip(&model.tracks).enumerate() {
+        let is_lost = track.output.as_ref().is_some_and(|id| model.track(id).is_none());
+        for (to, _) in ways.iter().filter(|(_, before_fader)| *before_fader || !(track.muted || is_lost)) {
+            if let Some(into) = into.get_mut(*to) {
+                into.push(from);
+            }
+        }
+    }
+    let mut reaches = vec![false; into.len()];
+    let mut waiting = vec![master];
+    while let Some(at) = waiting.pop() {
+        if let Some(reached) = reaches.get_mut(at).filter(|reached| !**reached) {
+            *reached = true;
+            waiting.extend(into.get(at).into_iter().flatten());
+        }
+    }
+    let own = heard(model);
+    model.tracks.iter().zip(reaches).map(|(track, reached)| (&track.id, reached || own.get(&track.id) == Some(&true))).collect()
 }

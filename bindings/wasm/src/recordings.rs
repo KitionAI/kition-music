@@ -582,7 +582,7 @@ impl MusicDocument {
     /// What the tracks of recordings are called that are heard: a file of notes has none of them.
     pub(crate) fn heard_recordings(&self) -> Vec<&str> {
         let model = self.model();
-        let heard = play::heard(model);
+        let heard = play::heard_at_all(model);
         let audio = model.tracks.iter().filter(|track| track.kind == TrackKind::Audio && heard.get(&track.id) == Some(&true));
         audio.filter(|track| played_by(model, track).next().is_some()).map(|track| track.name.as_str()).collect()
     }

@@ -9,13 +9,13 @@ use kition_kit::kdm::ObjectId;
 use kition_kit::kdm::music_map::Timing;
 use kition_kit::kdm::tick::{MAX_TICKS, TICKS_PER_SECOND};
 use kition_kit::session::KitError;
-use kition_media_music::mixer::{Curve, Graph, Insert, Key as Point, Lane, MAX_MEMORY, SILENCE_DB, Send, Strip};
+use kition_media_music::mixer::{Curve, Graph, Insert, Key as Point, Lane, MAX_MEMORY, Mixer, SILENCE_DB, Send, Strip};
 use kition_media_music::{MAX_HELD, Part, PartNote, Score, Take};
 use kition_music_kdm::{Automation, BEATS_PER_QUARTER, Beat, Clip, Key, Recording, SongModel, Track, TrackKind};
 use serde_json::{Value, json};
 
 use crate::params::{Result, invalid};
-use crate::play::{MAX_PLAYED, continues, played};
+use crate::play::{MAX_PLAYED, continues, heard_at_all, played};
 use crate::sounds::{Family, Sound, find};
 use crate::timeline::{clock, tempo_steps, value_at};
 
@@ -42,10 +42,86 @@ pub(crate) fn routes(model: &SongModel) -> Graph {
     let strips = model.tracks.iter().map(|track| Strip {
         solo: track.solo,
         output: places.of(track.output.as_ref()),
-        sends: track.sends.iter().filter_map(|send| places.of(send.submix.as_ref())).map(|to| Send { to, ..Send::default() }).collect(),
+        sends: track
+            .sends
+            .iter()
+            .filter_map(|send| Some(Send { to: places.of(send.submix.as_ref())?, pre_fader: send.pre_fader, ..Send::default() }))
+            .collect(),
         ..Strip::default()
     });
     Graph { strips: strips.collect(), master: places.of(model.master().map(|master| &master.id)).unwrap_or_default() }
+}
+
+/// The ways out of each track that are open, by the strip each goes to and whether it is taken before the
+/// fader, and which strip is the master.
+pub(crate) fn open_ways(model: &SongModel) -> (Vec<Vec<(usize, bool)>>, usize) {
+    let Graph { strips, master } = routes(model);
+    // The mix says of a strip whether its output is open. To have it say so of a send, that is a strip of its
+    // own on the way.
+    let (mut asked, count) = (strips.clone(), strips.len());
+    let mut between = Vec::new();
+    for send in asked.iter_mut().flat_map(|strip| &mut strip.sends) {
+        let to = std::mem::replace(&mut send.to, count + between.len());
+        between.push(Strip { output: Some(to), ..Strip::default() });
+    }
+    asked.extend(between);
+    let mut outputs = Graph { strips: asked, master }.heard();
+    let mut sends = outputs.split_off(count.min(outputs.len())).into_iter();
+    let ways = strips.iter().zip(outputs).enumerate().map(|(at, (strip, is_open))| {
+        let output = (is_open && at != master).then(|| (strip.output.unwrap_or(master), false));
+        let sent = strip.sends.iter().filter(|_| sends.next() == Some(true)).map(|send| (send.to, send.pre_fader));
+        output.into_iter().chain(sent).collect()
+    });
+    (ways.collect(), master)
+}
+
+/// What is still to come of a song after its end that a silence there does not tell, in samples.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Tail {
+    /// Up to where a sampler is at a recording it plays to its end, heard just then or not; 0 for none.
+    pub rings: u64,
+    /// The longest silence the delays leave between a sound and what is still to come of it.
+    pub echo: u64,
+}
+
+/// What a player waits for when the song is over, as an export does. `score` is that of the song.
+#[must_use]
+pub fn tail(model: &SongModel, score: &Score) -> Tail {
+    let heard = heard_at_all(model);
+    let mut rings = 0;
+    for part in &score.parts {
+        let track = model.tracks.get(part.strip).filter(|track| heard.get(&track.id) == Some(&true));
+        let Some(instrument) = track.and_then(|track| track.instrument.as_ref()) else { continue };
+        let Some(recording) = instrument.recording.as_ref().and_then(|id| model.recording(id)) else { continue };
+        let Some(sound) = find(Family::Instrument, &instrument.kind) else { continue };
+        // The lowest and the highest a parameter gets.
+        let range = |id: &str| {
+            let own = part.params.iter().find(|(own, _)| own == id).map(|(_, lane)| lane);
+            let set = sound.params.iter().find(|param| param.id == id).map_or(0.0, |param| param.default);
+            let values = own.into_iter().flat_map(|lane| lane.keys.iter().map(|key| key.value));
+            let first = own.map_or(set, |lane| lane.keys.first().map_or(lane.value, |key| key.value));
+            values.fold((first, first), |(low, high), value| (low.min(value), high.max(value)))
+        };
+        if range("oneShot").1 < 0.5 {
+            continue;
+        }
+        let frames = recording.duration.ticks() as f64 / TICKS_PER_SECOND as f64 * f64::from(score.sample_rate);
+        // At its slowest, from its beginning on.
+        let down = f64::from(range("root").1 - range("tune").0);
+        let over = part.notes.iter().map(|note| note.start + (frames * ((down - f64::from(note.pitch)) / 12.0).exp2()).ceil() as u64);
+        rings = over.max().map_or(rings, |over| rings.max(over));
+    }
+    // Only what leaves such a silence is made, not all the effects of the song.
+    let mut mix = score.mix.clone();
+    for strip in &mut mix.strips {
+        strip.inserts.retain(|insert| insert.enabled && insert.effect == "delay");
+    }
+    let sources = mix.strips.iter().map(|_| None).collect();
+    let echo = Mixer::new(&mix, sources, score.sample_rate as f32).map_or(0, |mut mixer| {
+        mixer.seek(score.length);
+        mixer.echo()
+    });
+    Tail { rings, echo }
 }
 
 /// The refusal of a song whose effects take more memory than there is for a mix.

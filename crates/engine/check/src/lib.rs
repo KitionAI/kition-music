@@ -372,11 +372,11 @@ fn players(model: &SongModel) -> impl Iterator<Item = &Track> {
 }
 
 fn silence(model: &SongModel, out: &mut Vec<Diagnostic>) {
-    let heard = play::heard(model);
+    let (heard, heard_at_all) = (play::heard(model), play::heard_at_all(model));
     let timing = model.map.timing().ok();
     let plays = |track: &Track| plays(model, timing.as_ref(), track);
     let silent: Vec<&Track> = players(model).filter(|track| heard.get(&track.id) == Some(&true) && !plays(track)).collect();
-    if !players(model).any(|track| (heard.get(&track.id) == Some(&true) || play::sent(model, track)) && plays(track)) {
+    if !players(model).any(|track| heard_at_all.get(&track.id) == Some(&true) && plays(track)) {
         // A song nobody has written anything in yet is not wrong.
         if players(model).next().is_some() || !model.patterns().is_empty() {
             let message = "No note of the song is heard: put patterns with notes on tracks with clip.add, and see which tracks are muted or solo.";

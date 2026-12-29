@@ -1,7 +1,7 @@
 // Playing the sample song in the page: node tests/play.mjs [chromium|webkit].
 // It is heard (the tracks' levels move), goes on at the pace of the clock, takes an edit while it
-// plays, repeats a loop, and stops; keys of the keyboard play the chosen track, also one that is held
-// while the player is still being made, and every key that is let go of falls silent. What an audio thread
+// plays, repeats a loop, and stops; keys of the keyboard play the chosen track until K is pressed again, also
+// one that is held while the player is still being made, and every key that is let go of falls silent. What an audio thread
 // still says of before a jump, or after another took its place, moves nothing. A song the player refuses is
 // told with what to do. A level at a track's name falls as fast however many pictures are drawn.
 import { withEditor, QUARTER } from './editor.mjs'
@@ -108,7 +108,11 @@ await withEditor(
     await page.keyboard.up('a')
     step('a letter key plays the track', played.now > 0.2, `${played.now} after ${played.after} ms`)
     step('which was silent before', keys.quiet < 0.01, `${keys.quiet}`)
+    const letters = () => kit.getByTestId('music-keyboard').getAttribute('aria-pressed')
+    const were = await letters()
     await page.keyboard.press('k')
+    const { now: are } = await soon(letters, (pressed) => pressed === 'false')
+    step('K, which had the letter keys play, ends it', were === 'true' && are === 'false', `${were}, then ${are}`)
 
     // From behind the loop the song plays to its end, stops there, and starts anew.
     const ending = await at(78, -2)

@@ -1,11 +1,14 @@
-/** Letter keys as a piano: the row from A plays white keys and the row above it black ones. */
+/**
+ * Letter keys as a piano: the row from A plays white keys and the row above it black ones. K is none of them: it
+ * ends the playing it began, and the C it would be is A an octave up.
+ */
 import { useEffect } from 'react'
 import type { Store } from '../view/store'
 import type { View } from '../view/view'
 import type { Player } from './player'
 
 const KEYS: Readonly<Record<string, number>> = {
-  KeyA: 0, KeyW: 1, KeyS: 2, KeyE: 3, KeyD: 4, KeyF: 5, KeyT: 6, KeyG: 7, KeyY: 8, KeyH: 9, KeyU: 10, KeyJ: 11, KeyK: 12, KeyO: 13, KeyL: 14, KeyP: 15, Semicolon: 16,
+  KeyA: 0, KeyW: 1, KeyS: 2, KeyE: 3, KeyD: 4, KeyF: 5, KeyT: 6, KeyG: 7, KeyY: 8, KeyH: 9, KeyU: 10, KeyJ: 11, KeyO: 13, KeyL: 14, KeyP: 15, Semicolon: 16,
 }
 
 /** While `typing` is on, keys outside a field play the chosen track; Z and X go an octave down and up. */

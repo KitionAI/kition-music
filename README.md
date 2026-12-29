@@ -77,7 +77,7 @@ notes an agent writes as the file's own units, 10,080 to a quarter note. The kit
 
 ## Maturity
 
-Version 0.2.7 · KHP 202612, conformance level `agent-ready`. Not published yet.
+Version 0.2.2026122913 · KHP 202612, conformance level `agent-ready`. Not published yet.
 
 | Works today | Partly there | Not yet |
 | --- | --- | --- |

@@ -4,6 +4,8 @@ Changes to Kition Music, newest first. A version is the `version` in `kit.json`.
 
 ## Unreleased
 
+## 0.2.2026122913
+
 - The kit: songs (`.kmusic`) of sections, tracks, patterns, notes and clips; tempo and time
   signature maps; instruments, effects, sends and automation as data; `song.fit`; MIDI import and
   export; `music_check`; a picture of the arrangement and of a pattern; the headless executable.

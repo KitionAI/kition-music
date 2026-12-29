@@ -20,6 +20,7 @@
     "test:play": "node tests/play.mjs chromium && node tests/play.mjs webkit",
     "test:panels": "node tests/panels.mjs chromium && node tests/panels.mjs webkit",
     "test:instruments": "node tests/instruments.mjs chromium && node tests/instruments.mjs webkit",
+    "test:import": "node tests/import.mjs chromium && node tests/import.mjs webkit",
     "test:recordings": "node tests/recordings.mjs chromium && node tests/recordings.mjs webkit",
     "test:export": "node tests/export.mjs chromium && node tests/export.mjs webkit"
   },

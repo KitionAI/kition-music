@@ -35,7 +35,7 @@ const PATIENCE = 300
 /** The most files that come in together: each is three commands of the 1000 that are one step to undo. */
 const AT_ONCE = 333
 /** The engine's reason without the kind of its error. */
-const reasonOf = (error: unknown) => (error instanceof Error ? error.message : String(error)).replace(/^[a-z-]+: /, '')
+export const reasonOf = (error: unknown) => (error instanceof Error ? error.message : String(error)).replace(/^[a-z-]+: /, '')
 
 export function useRecordings(host: HostConnection, doc: KitEngine | null, change: number, song: Song | null, t: Strings): Recordings {
   const assets = useMemo(() => (doc ? new SoundAssets(host, doc) : null), [doc, host])

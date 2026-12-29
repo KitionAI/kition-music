@@ -23,8 +23,8 @@ import { MusicProvider, type Music } from './music'
 import { useTyping } from './player/typing'
 import { useInstruments } from './player/instruments'
 import { usePlayer } from './player/usePlayer'
-import { addSounds } from './recordings/edits'
-import { filesOf, holdsFiles } from './recordings/files'
+import { bringFiles, filesOf, holdsFiles } from './recordings/files'
+import { MidiImport, type ImportMidi } from './recordings/MidiImport'
 import { useRecordings } from './recordings/useRecordings'
 import { useSounds } from './sound/sounds'
 import { clock, madeTracks } from './song/model'
@@ -72,6 +72,8 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
     if (info) sent.drawn('song', info.revision)
   }, [info, sent])
 
+  // Its questions are asked inside the frame, so that is where it is made (`MidiImport`).
+  const midi = useRef<ImportMidi>(async () => undefined)
   const run = useRef(editor.run)
   run.current = editor.run
   const music = useMemo<Music | null>(
@@ -85,6 +87,10 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
             view,
             sounds,
             recordings,
+            // Into this song only, not into one that has taken its place.
+            importMidi: async (file) => {
+              if (latest.current?.sent === sent) await midi.current(file)
+            },
             sent,
             run: async <R,>(command: string, params: Record<string, unknown>) => {
               const answer = await run.current(command, params)
@@ -224,13 +230,12 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
           onDrop={(event) => {
             if (event.defaultPrevented || !holdsFiles(event.dataTransfer)) return
             event.preventDefault()
-            void recordings
-              .take(filesOf(event.dataTransfer))
-              .then((sounds) => latest.current && addSounds(latest.current, sounds, null, snapped(latest.current.time, player.beat(), view.get().grid)))
+            if (time) void bringFiles(() => latest.current, filesOf(event.dataTransfer), null, snapped(time, player.beat(), view.get().grid))
           }}
         >
           {music ? (
             <MusicProvider value={music}>
+              <MidiImport into={midi} />
               <Transport />
               <Arrangement canvas={canvas} onZoom={setZoom} />
               <Lower within={body} />

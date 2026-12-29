@@ -5,6 +5,7 @@ import type { Song } from './song/model'
 import type { Notes } from './song/notes'
 import type { SongTime } from './song/time'
 import type { Player, PlayerState } from './player/player'
+import type { ImportMidi } from './recordings/MidiImport'
 import type { Recordings } from './recordings/useRecordings'
 import type { Sounds } from './sound/sounds'
 import type { Sent } from './view/sent'
@@ -22,6 +23,8 @@ export type Music = {
   view: Store<View>
   sounds: Sounds
   recordings: Recordings
+  /** Adds the tracks of a MIDI file to this song; nothing, when another has taken its place. */
+  importMidi: ImportMidi
   /** What was sent to this song and is not drawn yet. Another document has another. */
   sent: Sent
   /** Runs a command of the engine as one step to undo. Its answer; `null` when it was refused, which the person is told. */

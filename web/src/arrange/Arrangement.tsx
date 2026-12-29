@@ -6,8 +6,7 @@ import { trackColour } from '../song/colour'
 import { QUARTER, clipName, clipOf, madeTracks, recordingOf, patternOf, trackOf, type Track } from '../song/model'
 import { snapped } from '../song/time'
 import { usePremise } from '../view/premise'
-import { addSounds } from '../recordings/edits'
-import { filesOf, holdsFiles } from '../recordings/files'
+import { bringFiles, filesOf, holdsFiles } from '../recordings/files'
 import { ArrangeMenu, type On, type Opened } from './ArrangeMenu'
 import { Start } from './Start'
 import { TrackHeads } from './TrackHeads'
@@ -381,15 +380,12 @@ export function Arrangement({ canvas: handle, onZoom }: { canvas: RefObject<KitC
     event.dataTransfer.dropEffect = 'copy'
     showDrop(dropAt(event))
   }
-  const drop = async (event: DragEvent<HTMLDivElement>) => {
+  const drop = (event: DragEvent<HTMLDivElement>) => {
     if (readOnly || !holdsFiles(event.dataTransfer)) return
     event.preventDefault()
     const { beat, row } = dropAt(event)
-    const on = rowsOf(song)[row]?.id
     showDrop(null)
-    const sounds = await recordings.take(filesOf(event.dataTransfer))
-    // The song may have changed while they were read.
-    await addSounds(now.current, sounds, trackOf(now.current.song, on ?? null), beat)
+    void bringFiles(() => now.current, filesOf(event.dataTransfer), rowsOf(song)[row]?.id ?? null, beat)
   }
 
   const of = trackOf(song, track)
@@ -411,7 +407,7 @@ export function Arrangement({ canvas: handle, onZoom }: { canvas: RefObject<KitC
         onContextMenu={context}
         onDragOver={dragOver}
         onDragLeave={() => showDrop(null)}
-        onDrop={(event) => void drop(event)}
+        onDrop={drop}
         onKeyDown={(event) => {
           if (event.key !== 'Escape' || !drag.current) return
           event.stopPropagation()

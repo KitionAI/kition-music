@@ -77,6 +77,7 @@ The editor (`web/`) and its development host:
 cd web && pnpm install
 pnpm engine                  # the engine and the player as WebAssembly into public/engine
 pnpm dev                     # dev.html opens public/sample/Sample.kmusic
+pnpm test:unit               # tests/unit.mjs: the player and the editor's reckoning, without a browser
 pnpm test:open               # tests/open.mjs in Chromium and WebKit (proxy variables unset)
 pnpm test:arrange            # tests/arrange.mjs: the arrangement by hand, in both
 pnpm test:tempo              # tests/tempo.mjs: the tempo and its changes by hand, in both

@@ -1,0 +1,29 @@
+format: 1
+id: regressions/issue-first-notes-silent
+feature: music.playback
+intent: >-
+  What is played while the recordings of its instruments, or its own sounds, are still on their way
+  begins once the audio thread has them, with its first note. It began at once, and the notes up to then
+  were silent. What cannot be had is not waited for, and a change while the song plays does not stop it.
+layer: gate
+dimension: function
+source:
+  kind: synthetic
+  from: "songs built with the kit's own commands, and an audio thread that takes down what it is sent"
+  license: owned
+input: []
+steps:
+  - exec:
+      cmd: [node, web/tests/unit.mjs]
+  - exec:
+      cmd: [node, web/tests/instruments.mjs, chromium]
+  - exec:
+      cmd: [node, web/tests/instruments.mjs, webkit]
+expected:
+  - { actual: "out:exec", compare: exit, value: 0 }
+  - { actual: "out:exec", compare: exit, value: 0 }
+  - { actual: "out:exec", compare: exit, value: 0 }
+since: "2026-12-28"
+timeout_s: 60
+requires: [chromium, webkit]
+tags: [browser]

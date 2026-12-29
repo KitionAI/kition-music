@@ -4,6 +4,7 @@
  */
 import { useEffect, useRef, useState } from 'react'
 import { toast, type KitEngine, type Strings } from '@kition/base/editor'
+import type { Player } from './player'
 
 /** Those that take longer than this are said to be read (milliseconds). */
 const PATIENCE = 400
@@ -37,8 +38,8 @@ export async function bringInstruments(doc: KitEngine): Promise<boolean> {
   return kinds.length > 0
 }
 
-/** Keeps the engine in recordings with every change of the song; what it answers changes when it got some. */
-export function useInstruments(doc: KitEngine | null, change: number, t: Strings): number {
+/** Keeps the engine in recordings with every change of the song, and has the player wait for them; what it answers changes when it got some. */
+export function useInstruments(doc: KitEngine | null, change: number, player: Player, t: Strings): number {
   const [got, setGot] = useState(0)
   /** Whether the person was told, which is once until they are there. */
   const told = useRef(false)
@@ -47,7 +48,9 @@ export function useInstruments(doc: KitEngine | null, change: number, t: Strings
     let current = true
     const said: ReturnType<typeof toast.loading>[] = []
     const slow = setTimeout(() => void missing(doc).then((kinds) => kinds.length && current && said.push(toast.loading(t('sound.reading'))), () => undefined), PATIENCE)
-    void bringInstruments(doc)
+    const brought = bringInstruments(doc)
+    player.expect(brought)
+    void brought
       .then(
         (some) => {
           told.current = false
@@ -70,6 +73,6 @@ export function useInstruments(doc: KitEngine | null, change: number, t: Strings
     return () => {
       current = false
     }
-  }, [change, doc, t])
+  }, [change, doc, player, t])
   return got
 }

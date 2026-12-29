@@ -12,6 +12,7 @@
     "build": "tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit",
     "test:contract": "node ../../kition-base/tools/check-manifest.mjs ../kit.json --module public/engine",
+    "test:unit": "node tests/unit.mjs",
     "test:open": "node tests/open.mjs chromium && node tests/open.mjs webkit",
     "test:arrange": "node tests/arrange.mjs chromium && node tests/arrange.mjs webkit",
     "test:tempo": "node tests/tempo.mjs chromium && node tests/tempo.mjs webkit",

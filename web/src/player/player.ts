@@ -79,6 +79,12 @@ export class Player {
   private underWay = 0
   private goOn: (() => void) | null = null
   private sending: Promise<void> | null = null
+  /** What is on its way (`expect`); another set for another song. */
+  private coming = new Set<Promise<boolean>>()
+  /** Whether sounds came that `setSounds` was not told of yet. */
+  private behind = false
+  /** Whether playing begins once the audio thread has the sounds of the song: without them their first notes would be silent. */
+  private waits = false
   /** Where the song is, in samples, at `at` on the audio clock (seconds). */
   private heard = { position: 0, at: 0 }
   /** How often it was sent elsewhere: what was heard before the last time is not where the song is. */
@@ -134,6 +140,7 @@ export class Player {
 
   private fail(why: string): void {
     this.fault = why
+    this.waits = false
     this.state.set({ failure: why, playing: false })
   }
 
@@ -143,8 +150,8 @@ export class Player {
     this.sendPlan()
     this.sendSounds()
     this.sendLoop()
-    const { playing, clicking } = this.state.get()
-    this.send({ ...this.jump(), click: clicking ? CLICK : 0, play: playing })
+    this.send({ ...this.jump(), click: this.state.get().clicking ? CLICK : 0, play: false })
+    this.begin()
     // Keys that were pressed before it was there, and are still held.
     for (const [key, { track, pitch, velocity }] of this.held) {
       const strip = this.strips.indexOf(track)
@@ -174,8 +181,43 @@ export class Player {
   setSounds(sounds: readonly PlayedSound[], read: ReadSound): void {
     this.sounds = sounds
     this.read = read
+    this.behind = false
     this.again(this.unread)
     this.sendSounds()
+    this.begin()
+  }
+
+  /**
+   * Something of the song is on its way, as the recordings of a piano are: what is played before it is
+   * there waits for it. It answers whether sounds came that `setSounds` is still to be told of. When they
+   * cannot be had, the rest is played.
+   */
+  expect(sounds: Promise<boolean>): void {
+    const { coming } = this
+    coming.add(sounds)
+    void sounds
+      .catch(() => false)
+      .then((some) => {
+        coming.delete(sounds)
+        // Those of another song are nothing to this one.
+        if (coming !== this.coming) return
+        this.behind ||= some
+        this.begin()
+      })
+  }
+
+  /** Whether the audio thread has every sound of the song that there is and that it has room for. */
+  private get whole(): boolean {
+    return !this.coming.size && !this.behind && !this.sending && this.sounds.every(({ key }) => this.sent.has(key.join()))
+  }
+
+  /** Plays, when that was asked for and nothing is waited for. */
+  private begin(): void {
+    if (!this.waits || !this.node || !this.whole) return
+    this.waits = false
+    this.heard = { ...this.heard, at: this.context?.currentTime ?? 0 }
+    this.send({ play: true })
+    this.draw()
   }
 
   private sendSounds(): void {
@@ -202,6 +244,7 @@ export class Player {
       .finally(() => {
         this.sending = null
         this.sendSounds()
+        this.begin()
       })
   }
 
@@ -275,7 +318,7 @@ export class Player {
       this.draw()
     }
     const { playing, loop, looping } = this.state.get()
-    if (!playing) return
+    if (!playing || this.waits) return
     const stats = (this.context as (AudioContext & { playbackStats?: Stats }) | null)?.playbackStats
     if (stats?.underrunEvents) this.state.set({ dropouts: stats.underrunEvents })
     const end = this.sample(this.end)
@@ -312,7 +355,7 @@ export class Player {
     if (!this.time) return 0
     const { playing, loop, looping } = this.state.get()
     let { position } = this.heard
-    if (playing && this.context) {
+    if (playing && !this.waits && this.context) {
       const late = this.context.outputLatency || this.context.baseLatency || 0
       position += (this.context.currentTime - late - this.heard.at) * this.rate
       const [from, to] = loop && looping ? [this.sample(loop.start), this.sample(loop.end)] : [0, 0]
@@ -329,10 +372,9 @@ export class Player {
     const { loop, looping } = this.state.get()
     // Past the end there is nothing to hear.
     if (this.end > 0 && this.heard.position >= this.sample(this.end)) this.seek(looping && loop ? loop.start : 0)
-    this.heard = { ...this.heard, at: this.context?.currentTime ?? 0 }
+    this.waits = true
     this.state.set({ playing: true })
-    this.send({ play: true })
-    this.draw()
+    this.begin()
   }
 
   pause(): void {
@@ -340,6 +382,7 @@ export class Player {
   }
 
   private halt(position: number): void {
+    this.waits = false
     this.state.set({ playing: false })
     this.heard = { position, at: this.context?.currentTime ?? 0 }
     this.send({ play: false, ...this.jump() })
@@ -423,6 +466,7 @@ export class Player {
     this.taken(0)
     this.starting = null
     this.fault = null
+    this.waits = false
     this.state.set({ playing: false })
   }
 }

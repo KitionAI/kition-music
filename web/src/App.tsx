@@ -22,7 +22,7 @@ import { SHORTCUTS, ownKey, viewMenu, type OwnCommand } from './menus'
 import { MusicProvider, type Music } from './music'
 import { useTyping } from './player/typing'
 import { useInstruments } from './player/instruments'
-import { usePlayer } from './player/usePlayer'
+import { usePlayed, usePlayer } from './player/usePlayer'
 import { bringFiles, filesOf, holdsFiles } from './recordings/files'
 import { MidiImport, type ImportMidi } from './recordings/MidiImport'
 import { useRecordings } from './recordings/useRecordings'
@@ -60,9 +60,10 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
   const sent = useMemo(() => createSent(() => doc?.info.revision ?? 0), [doc])
   const notes = useNotes(doc, change, song?.patterns ?? [], sent)
   const sounds = useSounds(doc)
-  const recordings = useRecordings(host, doc, change, song, t)
-  const instruments = useInstruments(doc, change, t)
-  const { player, time } = usePlayer(doc, change, song, recordings.got + instruments)
+  const player = usePlayer()
+  const recordings = useRecordings(host, doc, change, song, player, t)
+  const instruments = useInstruments(doc, change, player, t)
+  const time = usePlayed(player, doc, change, song, recordings.got + instruments)
   useEffect(() => {
     if (song) follow(view, song)
   }, [song, view])

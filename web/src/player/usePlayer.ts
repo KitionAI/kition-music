@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import type { KitEngine } from '@kition/base/editor'
 import type { Song } from '../song/model'
 import { SongTime, roughTime } from '../song/time'
-import { Player, type PlayedSound } from './player'
+import { Player, type PlayedSound, type Tail } from './player'
 
 /** The editor's player, silent until it is given a song (`usePlayed`). */
 export function usePlayer(): Player {
@@ -32,7 +32,7 @@ export function usePlayed(player: Player, doc: KitEngine | null, change: number,
         if (!current) return
         const now = new SongTime(JSON.parse(tempos) as [number, number][], known.meters)
         setTime(now)
-        player.load(plan, now, known.tracks.map((track) => track.id), known.end, refusal)
+        player.load(plan, now, known.tracks.map((track) => track.id), known.end, async () => JSON.parse(await doc.invoke<string>('playTail')) as Tail, refusal)
         player.setSounds(JSON.parse(sounds) as PlayedSound[], (sound, from, frames) => doc.invoke<Uint8Array>('soundPart', sound.recording ?? sound.instrument, from, frames))
       })
       .catch(() => undefined)

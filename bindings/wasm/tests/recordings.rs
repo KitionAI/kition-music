@@ -676,3 +676,37 @@ fn a_one_shot_cut_at_the_end_is_told() {
     let told = told.unwrap();
     assert!(told.contains("a sampler still plays its recording") && told.contains("30 seconds") && told.contains("`oneShot`"), "{told}");
 }
+
+/// What the player waits for at the end of a song is what an export waits for: the rest of a recording a sampler
+/// plays to its end, and the next echo.
+#[test]
+fn the_player_waits_as_an_export_does() {
+    let mut doc = new();
+    let tail = |doc: &MusicDocument| {
+        let tail = doc.play_tail().unwrap();
+        (tail["rings"].as_u64().unwrap(), tail["echo"].as_u64().unwrap())
+    };
+    assert_eq!(tail(&doc), (0, 0));
+    let own = noise(RATE * 3);
+    let recording = run(&mut doc, "recording.add", json!({ "name": "Rain", "data": STANDARD.encode(wav(48_000, 2, &own)) }))["id"].clone();
+    let sampler = json!({ "kind": "sampler", "preset": "oneShot", "recording": recording, "params": { "root": 60 } });
+    let track = run(&mut doc, "track.add", json!({ "name": "Rain", "instrument": sampler }))["id"].clone();
+    let notes = json!([{ "start": QUARTER, "duration": QUARTER / 4, "pitch": 60 }]);
+    let pattern = run(&mut doc, "pattern.add", json!({ "name": "One", "duration": BAR, "notes": notes }));
+    run(&mut doc, "clip.add", json!({ "track": track, "pattern": pattern["id"], "start": 0 }));
+    // From half a second on, for as long as the recording is at its own pitch.
+    let second = RATE as u64;
+    assert_eq!(tail(&doc), (second / 2 + 3 * second, 0));
+    run(&mut doc, "note.set", json!({ "notes": [{ "id": pattern["notes"][0], "pitch": 48 }] }));
+    assert_eq!(tail(&doc), (second / 2 + 6 * second, 0), "an octave lower it takes twice as long");
+    run(&mut doc, "track.set", json!({ "id": track, "muted": true }));
+    assert_eq!(tail(&doc), (0, 0), "nobody hears it");
+    run(&mut doc, "track.set", json!({ "id": track, "muted": false }));
+    run(&mut doc, "instrument.set", json!({ "id": track, "params": { "oneShot": 0 } }));
+    assert_eq!(tail(&doc), (0, 0), "it stops with its note");
+    let effect = run(&mut doc, "effect.apply", json!({ "id": track, "effect": { "kind": "delay" } }))["id"].clone();
+    let (rings, echo) = tail(&doc);
+    assert!(rings == 0 && echo > second / 20 && echo < 10 * second, "{echo}");
+    run(&mut doc, "effect.set", json!({ "id": effect, "enabled": false }));
+    assert_eq!(tail(&doc), (0, 0), "an effect that is off");
+}

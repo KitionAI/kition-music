@@ -1,7 +1,9 @@
 // The editor's own reckoning, without a browser or the engine: node tests/unit.mjs.
 // The player is given an audio thread that only takes down what it is sent. Playing begins when the audio
 // thread has every sound of the song, and not before, wherever they are still on their way; it goes on
-// without those that cannot be had; and a sound that comes while the song plays does not stop it.
+// without those that cannot be had; and a sound that comes while the song plays does not stop it. It stops when
+// the song is over and nothing more is to come, as an export does: a recording with a silence in it and an echo
+// are waited for.
 import { readFileSync } from 'node:fs'
 import { createServer } from 'vite'
 
@@ -69,11 +71,11 @@ try {
     return held
   }
   /** A player with a song of four quarter notes, two seconds, that plays `sounds`. */
-  const playing = async (sounds, read = async () => new Uint8Array(32)) => {
+  const playing = async (sounds, read = async () => new Uint8Array(32), tail = { rings: 0, echo: 0 }) => {
     const player = new Player('http://127.0.0.1/')
     player.prepare(RATE)
     await settled()
-    player.load(new Uint8Array(4), time, ['lead'], 4 * QUARTER)
+    player.load(new Uint8Array(4), time, ['lead'], 4 * QUARTER, async () => tail)
     player.setSounds(sounds, read)
     await settled()
     return player
@@ -138,6 +140,34 @@ try {
     slow.resolve(false)
     await settled()
     step('what was stopped meanwhile does not begin', !thread.plays && !player.state.get().playing)
+  }
+
+  // The song is over after two seconds. The audio thread says every 20 ms where it is and how loud.
+  /** At which second the player stops, when what is heard after the end is what `loud` says of a second. */
+  const stops = async (loud, tail) => {
+    const player = await playing([], undefined, tail)
+    player.play()
+    const { jump } = thread.sent.findLast((message) => message.jump)
+    for (let at = 0; at < 60; at += 0.02) {
+      thread.says({ position: at * RATE, at, jump, peaks: new Float32Array([0, loud(at) ? 0.5 : 0]) })
+      await null
+      await null
+      await null
+      if (!player.state.get().playing) return Math.round(at * 10) / 10
+    }
+    return null
+  }
+  same('a song is over half a second after its last sound', await stops((at) => at < 3), 3.5)
+  same('a recording is played to its end, also one with a silence in it', await stops((at) => at < 2.5 || (at > 9 && at < 10), { rings: 10 * RATE, echo: 0 }), 10.5)
+  same('the next echo is waited for', await stops((at) => at < 2 || (at > 3.4 && at < 3.6), { rings: 0, echo: 1.5 * RATE }), 5.6)
+  same('no longer than an export waits', await stops(() => true), 32)
+  {
+    const player = await playing([])
+    player.setLoop({ start: 0, end: 4 * QUARTER })
+    player.play()
+    const { jump } = thread.sent.findLast((message) => message.jump)
+    for (let at = 0; at < 2; at += 0.02) thread.says({ position: at * RATE, at, jump, peaks: new Float32Array(2) })
+    step('a loop goes on through a silence', player.state.get().playing)
   }
 } catch (error) {
   step('ran to its end', false, error.stack)

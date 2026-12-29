@@ -1,0 +1,22 @@
+format: 1
+id: regressions/issue-stops-in-a-silence
+feature: music.playback
+intent: >-
+  Playing stops where the file of an export ends: half a second after the last sound, and not in a
+  silence that something follows, in a recording a sampler plays to its end or between two echoes. It
+  stopped at the first silence after the end of the song, before the last sound of a recording.
+layer: gate
+dimension: function
+source:
+  kind: synthetic
+  from: "a song with a one-shot recording and with a delay, and an audio thread that says how loud it is"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-music-kit, test: recordings, filter: the_player_waits_as_an_export_does }
+  - exec:
+      cmd: [node, web/tests/unit.mjs]
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+  - { actual: "out:exec", compare: exit, value: 0 }
+since: "2026-12-28"

@@ -26,6 +26,12 @@ export type PlayedSound = { key: readonly [number, number]; frames: number; reco
 /** Reads samples of a sound: all of the left, then all of the right. */
 type ReadSound = (sound: PlayedSound, from: number, frames: number) => Promise<Uint8Array>
 
+/**
+ * What may still come when the song is over and nothing is heard, in samples: `rings`, up to where a
+ * sampler is at a recording it plays to its end, and `echo`, the longest silence between the echoes of a delay.
+ */
+export type Tail = { rings: number; echo: number }
+
 type Heard = { position?: number; at?: number; /** The last seek it knew of. */ jump?: number; peaks?: Float32Array; refused?: number; /** What the player says to a plan it refuses. */ why?: number; loaded?: number; full?: readonly [number, number]; /** The start of a part of a sound it has taken. */ took?: number }
 type Stats = { underrunEvents?: number }
 
@@ -45,8 +51,11 @@ const PARTS = 2
 const FADED = 500
 /** How loud the metronome is. */
 const CLICK = 0.35
-/** Once the song is over and this quiet, playing stops. */
-const OVER = 0.001
+/** Less loud than this is silence. */
+const QUIET = 0.001
+/** Once the song is over, playing stops after this long a silence, or this long after its end whatever sounds (seconds), as an export does. */
+const SILENCE = 0.5
+const LONGEST = 30
 
 export class Player {
   readonly state: Store<PlayerState> = createStore<PlayerState>({ playing: false, loop: null, looping: false, clicking: false, failure: null, dropouts: 0 })
@@ -64,6 +73,10 @@ export class Player {
   private strips: readonly string[] = []
   /** The end of the song in beats. */
   private end = 0
+  /** What comes after it, asked for once the song is over. */
+  private tail: { ask: (() => Promise<Tail>) | null; known: Tail | null } = { ask: null, known: null }
+  /** Where in the song something was heard last, in samples. */
+  private loud = 0
   private plans = 0
   /** The sounds the song plays, and those this audio thread has or is being sent. */
   private sounds: readonly PlayedSound[] = []
@@ -167,6 +180,7 @@ export class Player {
   /** What sends the audio thread to where the song is now. */
   private jump(): { seek: number; jump: number } {
     this.jumps += 1
+    this.loud = 0
     return { seek: this.heard.position, jump: this.jumps }
   }
 
@@ -325,18 +339,33 @@ export class Player {
     // A loop goes on; from behind it, the song plays to its end.
     const round = looping && loop !== null && position <= this.sample(loop.end)
     // As it is now, not at its loudest since the last picture: a page nobody sees draws none.
-    if (end > 0 && position > end && !round && peaks?.every((peak) => peak < OVER)) this.halt(end)
+    if (!peaks?.every((peak) => peak < QUIET)) this.loud = position
+    if (end > 0 && position > end && !round && this.isOver(position, end)) this.halt(end)
+  }
+
+  /** Whether nothing more is to come at `position`, after the song's `end`. */
+  private isOver(position: number, end: number): boolean {
+    if (position >= end + LONGEST * this.rate) return true
+    const { tail } = this
+    if (tail.ask) {
+      // The engine of a song that was replaced answers no more.
+      void tail.ask().catch(() => ({ rings: 0, echo: 0 })).then((known) => (tail.known = known))
+      tail.ask = null
+    }
+    const { known } = tail
+    return known !== null && position - Math.max(end, this.loud, known.rings) >= SILENCE * this.rate + known.echo
   }
 
   /**
    * The song as it is now: what is played (`playPlan`; `null` when the engine makes none, and `refusal`
-   * why), its time, its strips by track id and its end in beats.
+   * why), its time, its strips by track id, its end in beats and what tells what comes after it.
    */
-  load(plan: Uint8Array | null, time: SongTime, strips: readonly string[], end: number, refusal: string | null = null): void {
+  load(plan: Uint8Array | null, time: SongTime, strips: readonly string[], end: number, tail: () => Promise<Tail>, refusal: string | null = null): void {
     const before = this.time
     const beat = this.beat()
     this.time = time
     this.end = end
+    this.tail = { ask: tail, known: null }
     this.refusal = refusal
     if (plan) {
       this.plan = plan

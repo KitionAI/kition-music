@@ -497,5 +497,11 @@ mod web {
         pub fn play_plan(&self) -> Result<Vec<u8>, JsError> {
             self.0.play_plan().map_err(error)
         }
+
+        /// What it waits for when the song is over and nothing is heard: `{rings, echo}` in samples, as JSON.
+        #[wasm_bindgen(js_name = playTail)]
+        pub fn play_tail(&self) -> Result<String, JsError> {
+            Ok(self.0.play_tail().map_err(error)?.to_string())
+        }
     }
 }

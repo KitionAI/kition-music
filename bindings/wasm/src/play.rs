@@ -4,7 +4,7 @@
 use kition_media_music::{Click, Plan};
 use kition_music_kdm::{Beat, Pattern, types};
 use kition_music_model::params::typed;
-use kition_music_model::score::score;
+use kition_music_model::score::{score, tail};
 use kition_music_model::timeline::{bar_lines, tempo_steps};
 use serde_json::{Map, Value, json};
 
@@ -77,5 +77,14 @@ impl MusicDocument {
         let timing = crate::sound::timing(model)?;
         let clicks = bar_lines(&model.map, end).into_iter().map(|(beat, strong)| Click { at: crate::sound::beat_at(&timing, beat, rate), strong });
         Ok(Plan { score: score(model, rate)?, keys: keys.collect(), clicks: clicks.collect() }.to_bytes())
+    }
+
+    /// What the player waits for when the song is over and nothing is heard, in samples: `rings`, up to where a
+    /// sampler is at a recording it plays to its end, and `echo`, the longest silence the delays leave between a
+    /// sound and what is still to come of it. An export waits for both too.
+    pub fn play_tail(&self) -> Result<Value, String> {
+        let model = self.model();
+        let tail = tail(model, &score(model, model.sample_rate)?);
+        Ok(json!({ "rings": tail.rings, "echo": tail.echo }))
     }
 }

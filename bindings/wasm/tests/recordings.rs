@@ -116,11 +116,13 @@ fn an_agents_file_is_read_before_its_command_names_it() {
 
     let folder = std::env::temp_dir().join(format!("kition-music-{}", std::process::id()));
     std::fs::create_dir_all(&folder).unwrap();
-    let path = folder.join("Take 2.wav");
     let file = wav(48_000, 1, &noise(500));
-    std::fs::write(&path, &file).unwrap();
-    let told = doc.read_recording(&json!({ "name": "Take", "path": path })).unwrap();
+    std::fs::write(folder.join("Take 2.wav"), &file).unwrap();
+    kition_kit::host::set_root(Some(folder.clone()));
+    let told = doc.read_recording(&json!({ "name": "Take", "path": "Take 2.wav" }));
+    kition_kit::host::set_root(None);
     std::fs::remove_dir_all(&folder).unwrap();
+    let told = told.unwrap();
     assert_eq!((&told["ref"], &told["name"]), (&json!(reference(&file)), &json!("Take 2.wav")));
 }
 
@@ -403,7 +405,7 @@ fn a_missing_file_nobody_hears_is_told_as_that() {
     // Beside a track that is solo, one is heard that is solo itself: muted too, in what it sends before its fader.
     run(&mut open, "clip.set", json!({ "id": clip, "muted": false }));
     run(&mut open, "send.set", json!({ "id": send, "preFader": true }));
-    let other = run(&mut open, "track.add", json!({ "name": "Keys" }))["id"].clone();
+    let other = run(&mut open, "track.add", json!({ "name": "Keys", "instrument": { "kind": "subtractive" } }))["id"].clone();
     run(&mut open, "track.set", json!({ "id": other, "solo": true }));
     run(&mut open, "track.set", json!({ "id": track, "muted": true }));
     assert!(is_measured(&mut open), "another is solo");

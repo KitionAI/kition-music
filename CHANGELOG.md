@@ -4,6 +4,23 @@ Changes to Kition Music, newest first. A version is the `version` in `kit.json`.
 
 ## Unreleased
 
+- File > Import… asks for a MIDI file and brings it in, and a `.mid` file can be dropped on the editor. One
+  whose tempos or time signatures cannot be a song's can come in with its notes alone.
+- A tempo ramp comes back from a MIDI file as a ramp, and a song with more than 1,000 tempos can
+  still be edited down to that many.
+- `note.move` puts no note outside its pattern. A section that is duplicated keeps its automation and its
+  tempo ramps, and those of the original. A section is always made of whole phrases, also after a change of
+  time signature.
+- Playing waits for the sounds of the instruments, goes on through the silence of a one-shot, and stops when
+  another song takes the place of the one that is open.
+- An export says when the song is too loud for its file, or still sounds where the file ends. A recording that
+  is missing and only heard through a send is told before the export, not left out.
+- A song too large to play or to write as MIDI is refused with what to do, and one with very many notes no
+  longer stops the arrangement.
+- An audio file an agent adds is kept by the host before the command runs, so it is there after a draft is
+  merged; a host that keeps no files refuses it. A draft has the sounds of its song.
+- K turns the letter keys off again. An audio file dropped on a track's name comes in too.
+
 ## 0.2.2026122913
 
 - The kit: songs (`.kmusic`) of sections, tracks, patterns, notes and clips; tempo and time

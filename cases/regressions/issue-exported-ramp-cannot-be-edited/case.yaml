@@ -1,0 +1,21 @@
+format: 1
+id: regressions/issue-exported-ramp-cannot-be-edited
+feature: music.midi
+intent: >-
+  A song with a long tempo ramp that is exported to a MIDI file and brought back has its ramp again, and
+  its tempo can be edited. The file has a tempo for each 16th note of a ramp, and the song made of it
+  had them all, more than an edit takes, so that no edit of its tempo was taken any more. A song that
+  has more tempos than there can be is still made to have fewer.
+layer: gate
+dimension: function
+source:
+  kind: synthetic
+  from: "songs built with the kit's own commands, and a file with a tempo for each of 1001 beats"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-music-model, test: play, filter: a_long_ramp_comes_back_from_a_midi_file }
+  - cargo-test: { package: kition-music-model, test: play, filter: a_song_has_at_most_so_many_tempos }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-28"

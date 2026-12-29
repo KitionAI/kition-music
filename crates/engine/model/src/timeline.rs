@@ -379,7 +379,7 @@ fn rearranged_keys(automation: &Automation, runs: &[Run], tail: Tail) -> Result<
 }
 
 /// A ramp sounds in steps this long, from its start on.
-const RAMP_STEP: i64 = BEATS_PER_QUARTER / 4;
+pub(crate) const RAMP_STEP: i64 = BEATS_PER_QUARTER / 4;
 
 /// The tempo at `at` as it is written, and whether it moves from there on: on a ramp it is what the way to the
 /// next one has come to. What sounds there is the tempo of the middle of a step, and a ramp from that one would

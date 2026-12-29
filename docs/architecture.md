@@ -2,7 +2,7 @@
 
 A song is a KDM state; a command is one transaction of it; the page's editor and an agent's
 headless process run the same engine. This page says what is particular to Music. What every kit
-shares is in the [Kition SDK's architecture](https://github.com/KitionPkg/kition-base/blob/main/docs/architecture/README.md).
+shares is in the [architecture of Kition Base](https://github.com/KitionPkg/kition-base/blob/main/docs/architecture/README.md).
 
 ## Layers
 
@@ -79,7 +79,7 @@ names the nearest lengths.
 
 `score::score` turns a song into what kition-base plays (`kition_media_music::Score`): every note, key
 of an automation and fade at its sample, every track a strip of a mixer, with tempo, swing and
-repeated clips worked out. The SDK renders it; it knows no song. Three rules follow from how that is
+repeated clips worked out. Kition Base renders it; it knows no song. Three rules follow from how that is
 done:
 
 - **The same samples everywhere.** A page and a headless process render the same bits, in pieces of

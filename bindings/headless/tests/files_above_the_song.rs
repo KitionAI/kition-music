@@ -3,7 +3,7 @@
 //! the workspace, by its steps or through a symbolic link, and a hidden file. Nothing of such a file gets
 //! into the song, and the refusal does not tell whether it is there.
 //!
-//! The host is the SDK's own (`kition_headless::HostFolder`), over a song in a subfolder.
+//! The host is Kition Base's own (`kition_headless::HostFolder`), over a song in a subfolder.
 #![allow(clippy::unwrap_used, clippy::panic, clippy::indexing_slicing)]
 
 use std::path::{Path, PathBuf};

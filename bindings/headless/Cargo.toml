@@ -1,6 +1,6 @@
 [package]
 name = "kition-music"
-description = "The Music kit for Kition's agent: the Kition SDK document served headless over the Kit Protocol."
+description = "The Music kit for Kition's agent: the document of Kition Base served headless over the Kit Protocol."
 version.workspace = true
 edition.workspace = true
 license.workspace = true

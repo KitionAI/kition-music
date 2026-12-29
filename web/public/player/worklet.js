@@ -1,5 +1,5 @@
 /**
- * Plays a song on the sound's own thread: the player of kition-sdk (`music-worklet`, WebAssembly)
+ * Plays a song on the sound's own thread: the player of Kition Base (`music-worklet`, WebAssembly)
  * behind messages. The page sends the module's bytes with the node, then:
  *   { plan, id }  a song to play, in place of the one before; { loaded: id } answers, or { refused: id, why },
  *                 and the one before plays on: `why` is what `music_load` says

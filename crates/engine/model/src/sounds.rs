@@ -31,7 +31,7 @@ impl From<&'static InstrumentInfo> for Sound {
     }
 }
 
-/// The effects of the SDK that music uses.
+/// The effects of Kition Base that music uses.
 pub const EFFECTS: &[&str] =
     &["simpleEq", "parametricEq", "compressor", "gate", "limiter", "delay", "reverb", "chorusFlanger", "phaser", "distortion", "stereoWidth"];
 

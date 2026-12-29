@@ -86,9 +86,9 @@ commands are in the SDK's
 and [`kition` guide](https://github.com/KitionAI/kition-sdk/blob/main/docs/sdk/cli.md). To run a build
 of your own, see [docs/development.md](docs/development.md#build-and-test).
 
-The agent's guide, with examples to run as they are, is [agent/guide.md](agent/guide.md). Keep `kition`
-up to date: an old one passes on the quarter notes an agent writes as the file's own units, 10,080 to a
-quarter note. The kit refuses it, and says so.
+The kit's guide for the agent, with examples to run as they are, is [agent/guide.md](agent/guide.md).
+It needs `kition` 0.2.12 or newer: an older one passes on the quarter notes an agent writes as the file's
+own units, 10,080 to a quarter note. The kit refuses it, and says so.
 
 ## Maturity
 

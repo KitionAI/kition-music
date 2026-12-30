@@ -1,6 +1,6 @@
 //! The song itself, its tempos and meters, and its sections.
 
-use kition_music_kdm::{BEATS_PER_QUARTER, MusicMap, Section, root_id, stored_map, types};
+use kition_music_kdm::{BEATS_PER_QUARTER, MusicMap, Section, are_phrases, root_id, stored_map, types};
 use serde_json::{Value, json};
 
 use crate::params::{Params, Result, invalid, missing, typed};
@@ -63,7 +63,12 @@ pub fn set_meter(edit: &mut Edit<'_, '_>, given: Params<'_>) -> Result<Value> {
 
 /// Writes the tempos or the meters, whole, and answers how long the song then is.
 fn set_map(edit: &mut Edit<'_, '_>, given: Params<'_>, part: &str) -> Result<Value> {
-    let entries = given.require(part, given.objects(part, MAX_MAP)?)?;
+    let entries = given.require(part, given.objects(part, usize::MAX)?)?;
+    // A song that has more, as two people may make one, is still changed and made to have fewer.
+    let had = if part == "tempos" { edit.model.map.tempos.len() } else { edit.model.map.meters.len() };
+    if entries.len() > MAX_MAP.max(had) {
+        return Err(given.wrong(part, format!("holds {}: a song has at most {MAX_MAP} {part}", entries.len())));
+    }
     let known: &[&str] = if part == "tempos" { &["start", "bpm", "ramp"] } else { &["start", "numerator", "denominator"] };
     for entry in &entries {
         entry.only(known)?;
@@ -94,11 +99,21 @@ pub(crate) fn on_bar_lines(map: &MusicMap, start: i64, end: i64) -> std::result:
     Ok(())
 }
 
-/// Whether every section still lies on bar lines under `map`.
+/// Whether every section still lies on bar lines under `map`, and so do its phrases.
 pub(crate) fn check_sections(map: &MusicMap, sections: &[Section]) -> std::result::Result<(), String> {
     sections.iter().try_for_each(|section| {
-        on_bar_lines(map, section.start.units(), section.start.units() + section.duration.units())
-            .map_err(|why| format!("would leave the section {:?} off its bar lines ({why}): move or delete the section first", section.name))
+        let (start, duration) = (section.start.units(), section.duration.units());
+        on_bar_lines(map, start, start + duration)
+            .map_err(|why| format!("would leave the section {:?} off its bar lines ({why}): move or delete the section first", section.name))?;
+        let Some(phrase) = section.phrase.map(kition_music_kdm::Beat::units) else { return Ok(()) };
+        if are_phrases(map, start, duration, phrase) {
+            return Ok(());
+        }
+        Err(format!(
+            "would leave the section {:?} with phrases of {} that do not all end on bar lines: give it another `phrase`, or null for none, with section.set first",
+            section.name,
+            quarters(phrase)
+        ))
     })
 }
 
@@ -131,16 +146,10 @@ fn check_place(edit: &Edit<'_, '_>, own: Option<&Section>, start: i64, end: i64)
 }
 
 fn check_phrase(given: Params<'_>, map: &MusicMap, start: i64, duration: i64, phrase: i64) -> Result<()> {
-    let bar = kition_music_kdm::Beat::new(start).map(|beat| timeline::meter_at(map, beat).bar()).unwrap_or(1);
-    if phrase % bar != 0 || phrase > duration || duration % phrase != 0 {
+    if !are_phrases(map, start, duration, phrase) {
         return Err(given.wrong(
             "phrase",
-            format!(
-                "is {}: it is whole bars ({} each), and the section, {}, is made of whole phrases",
-                quarters(phrase),
-                quarters(bar),
-                quarters(duration)
-            ),
+            format!("is {}: each phrase ends on a bar line, and the section, {}, is made of whole ones", quarters(phrase), quarters(duration)),
         ));
     }
     Ok(())

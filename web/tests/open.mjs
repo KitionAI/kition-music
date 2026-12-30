@@ -1,6 +1,6 @@
 // The editor on its sample song, through the development host: node tests/open.mjs [chromium|webkit].
 // It opens the song, shows its length, bars and tracks, draws it, offers the engine's menus, and
-// passes kition-sdk's shared editor test (`checkCommonEditor`) without a page error. With
+// passes Kition Base's shared editor test (`checkCommonEditor`) without a page error. With
 // MUSIC_SHOTS set to a folder it saves a picture of the editor there. Run it with no HTTP proxy set: the dev
 // server is on loopback.
 import { readFileSync } from 'node:fs'

@@ -4,11 +4,12 @@
 use std::cmp::Reverse;
 
 use kition_kit::kdm::tick::{MAX_TICKS, Tick};
-use kition_music_kdm::{Beat, MAX_BEATS, MusicMap, Section, root_id, stored_map, types};
+use kition_music_kdm::{Beat, MAX_BEATS, MusicMap, Section, are_phrases, root_id, stored_map, types};
 use serde_json::{Value, json};
 
 use crate::Edit;
 use crate::params::{Params, Result, invalid, missing, typed};
+use crate::song::quarters;
 use crate::timeline::{Span, rearrange};
 
 /// The most the tempo may change, whatever is asked for.
@@ -181,8 +182,18 @@ pub fn fit(edit: &mut Edit<'_, '_>, given: Params<'_>) -> Result<Value> {
     }
     let mut parts = Vec::new();
     for section in model.sections.iter().filter(|section| section.repeats && chosen.as_ref().is_none_or(|ids| ids.contains(&section.id))) {
-        let phrase = section.phrase.map_or(section.duration.units(), Beat::units);
-        let held = (section.duration.units() / phrase).max(1) as usize;
+        let duration = section.duration.units();
+        let phrase = section.phrase.map_or(duration, Beat::units);
+        // What is left over would be neither a phrase nor beside the parts, and one that is cut inside a bar no section.
+        if !are_phrases(&model.map, section.start.units(), duration, phrase) {
+            return Err(invalid(format!(
+                "the section {:?}, {}, is not made of whole phrases of {}: give it another `phrase` with section.set",
+                section.name,
+                quarters(duration),
+                quarters(phrase)
+            )));
+        }
+        let held = (duration / phrase) as usize;
         let from = tick(section.start.units())?;
         let times = (1..=held).map(|count| Ok(tick(section.start.units() + count as i64 * phrase)? - from)).collect::<Result<Vec<_>>>()?;
         parts.push(Part { section, phrase, held, times });

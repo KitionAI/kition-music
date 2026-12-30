@@ -68,16 +68,31 @@ What an agent looks at, drawn by the kit without a window:
 
 ### Give it to your agent
 
-Build the headless executable ([docs/development.md](docs/development.md#build-and-test)) and serve
-it to an agent with the Kition SDK's
-[`kition` command line](https://github.com/KitionAI/kition-sdk/blob/main/docs/sdk/cli.md). The agent
-gets the `music_*` tools on a folder of songs; its guide, with examples to run as they are, is
-[agent/guide.md](agent/guide.md). It needs `kition` 0.2.12 or newer: an older one passes on the quarter
-notes an agent writes as the file's own units, 10,080 to a quarter note. The kit refuses it, and says so.
+The engine also runs headless, and `kition`, the Kition SDK's command line, serves it as MCP tools
+(`music_inspect`, `music_run`, `music_check`, ...) on a folder of songs, for any MCP client. Nothing is
+compiled: you need neither Rust nor the Kition app. Install `kition`, then connect your agent in the
+folder:
+
+```sh
+npm install -g @kition/cli        # Node.js 20 or later; gives the kition command
+kition agent add claude           # or codex, cursor: registers kition's MCP server
+```
+
+`kition` holds no kit. The first time the agent opens a `.kmusic` file, `kition` downloads Music's
+headless executable into `~/.kition/kits` and the music tools appear. `kition kit install music`
+downloads it ahead of time, and `kition kit upgrade` moves it to the newest version. Other agents and
+commands are in the SDK's
+[agent guide](https://github.com/KitionAI/kition-sdk/blob/main/docs/sdk/agent.md#connect-your-agent)
+and [`kition` guide](https://github.com/KitionAI/kition-sdk/blob/main/docs/sdk/cli.md). To run a build
+of your own, see [docs/development.md](docs/development.md#build-and-test).
+
+The kit's guide for the agent, with examples to run as they are, is [agent/guide.md](agent/guide.md).
+It needs `kition` 0.2.12 or newer: an older one passes on the quarter notes an agent writes as the file's
+own units, 10,080 to a quarter note. The kit refuses it, and says so.
 
 ## Maturity
 
-Version 0.2.2026122913 · KHP 202612, conformance level `agent-ready`. Not published yet.
+Version 0.2.2026122913 · KHP 202612, conformance level `agent-ready`.
 
 | Works today | Partly there | Not yet |
 | --- | --- | --- |

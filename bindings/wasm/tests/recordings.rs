@@ -92,6 +92,62 @@ fn a_file_of_another_rate_is_as_long() {
     }
 }
 
+/// What `read_recording` answers: the file, and what it says of it.
+fn told(mut read: Vec<u8>) -> (Vec<u8>, Value) {
+    let long = u32::from_le_bytes(read.split_off(read.len() - 4).try_into().unwrap()) as usize;
+    let told = read.split_off(read.len() - long);
+    (read, serde_json::from_slice(&told).unwrap())
+}
+
+/// An agent brings a file's bytes, or says where it is: the page has them read, its host keep them, and the command
+/// name them, so that a draft that is merged into the song leaves no recording behind without its file.
+#[test]
+fn an_agents_file_is_read_before_its_command_names_it() {
+    let mut doc = new();
+    let file = wav(48_000, 2, &noise(RATE));
+    let before = doc.save(None).unwrap();
+    let (bytes, told_of) =
+        told(doc.read_recording(&json!({ "name": "Voice", "data": STANDARD.encode(&file), "mimeType": "audio/x-wav" }), 0).unwrap());
+    assert!(bytes == file && told_of == json!({ "ref": reference(&file), "mime": "audio/x-wav" }), "{told_of}");
+    assert!(doc.asset_bytes(&reference(&file)).is_empty(), "nothing is held until the host has it");
+    doc.stage_asset(&reference(&file), bytes).unwrap();
+    assert!(doc.asset_bytes(&reference(&file)) == file && doc.save(None).unwrap() == before, "it is held and is not in the song");
+    let kept = json!({ "asset": told_of["ref"], "mime": told_of["mime"], "size": file.len() });
+    assert_eq!(run(&mut doc, "recording.add", json!({ "name": "Voice", "asset": kept }))["added"], true);
+    // What is no sound is refused here, so that no host keeps it.
+    for (params, words) in [
+        (json!({ "name": "Voice", "data": "%" }), "base64"),
+        (json!({ "name": "Voice", "data": STANDARD.encode(b"no sound at all") }), "unsupported-format"),
+        (json!({ "name": "Voice", "data": "", "path": "a.wav" }), "one of `path`, `data` and `asset`"),
+    ] {
+        let error = doc.read_recording(&params, 0).unwrap_err();
+        assert!(error.contains(words), "{error}");
+    }
+
+    let folder = std::env::temp_dir().join(format!("kition-music-{}", std::process::id()));
+    std::fs::create_dir_all(&folder).unwrap();
+    let file = wav(48_000, 1, &noise(500));
+    std::fs::write(folder.join("Take 2.wav"), &file).unwrap();
+    // Files that are too large, alone or with those that were read for the same command, are not read at all.
+    std::fs::File::create(folder.join("Large.wav")).unwrap().set_len(500 << 20).unwrap();
+    kition_kit::host::set_root(Some(folder.clone()));
+    let read = doc.read_recording(&json!({ "name": "Take", "path": "Take 2.wav" }), 0);
+    let large = doc.read_recording(&json!({ "name": "Take", "path": "Large.wav" }), 0);
+    let gigabyte = 1 << 30;
+    let many = [("path", json!("Take 2.wav")), ("data", json!(STANDARD.encode(&file)))].map(|(way, given)| {
+        let mut params = json!({ "name": "Take" });
+        params[way] = given;
+        let error = doc.read_recording(&params, gigabyte - file.len() as u64 + 1).unwrap_err();
+        (error, doc.read_recording(&params, gigabyte - file.len() as u64).is_ok())
+    });
+    kition_kit::host::set_root(None);
+    std::fs::remove_dir_all(&folder).unwrap();
+    let (bytes, told_of) = told(read.unwrap());
+    assert_eq!((bytes == file, &told_of["ref"], &told_of["name"]), (true, &json!(reference(&file)), &json!("Take 2.wav")));
+    assert!(large.unwrap_err().contains("larger than 450 MB"));
+    assert!(many.iter().all(|(error, fits)| error.contains("1 GB together") && *fits), "{many:?}");
+}
+
 /// As the page brings a file in: the host keeps it, the engine has it before the song names it, and one
 /// step does all.
 #[test]
@@ -368,6 +424,17 @@ fn a_missing_file_nobody_hears_is_told_as_that() {
     run(&mut open, "track.set", json!({ "id": track, "muted": false }));
     run(&mut open, "clip.set", json!({ "id": clip, "muted": true }));
     assert!(is_measured(&mut open), "a muted clip");
+    // Beside a track that is solo, one is heard that is solo itself: muted too, in what it sends before its fader.
+    run(&mut open, "clip.set", json!({ "id": clip, "muted": false }));
+    run(&mut open, "send.set", json!({ "id": send, "preFader": true }));
+    let other = run(&mut open, "track.add", json!({ "name": "Keys", "instrument": { "kind": "subtractive" } }))["id"].clone();
+    run(&mut open, "track.set", json!({ "id": other, "solo": true }));
+    run(&mut open, "track.set", json!({ "id": track, "muted": true }));
+    assert!(is_measured(&mut open), "another is solo");
+    run(&mut open, "track.set", json!({ "id": track, "solo": true }));
+    assert!(!is_measured(&mut open), "muted, solo and sent before the fader");
+    run(&mut open, "track.set", json!({ "id": room, "muted": true }));
+    assert!(is_measured(&mut open), "sent to what is muted");
 }
 
 #[test]
@@ -656,6 +723,12 @@ fn a_one_shot_cut_at_the_end_is_told() {
         // Two seconds of music.
         run(&mut doc, "clip.add", json!({ "track": track, "pattern": pattern, "start": 0 }));
         let seconds = samples(&doc).len() as f64 / 2.0 / RATE as f64;
+        // The export says it itself, at once and in steps.
+        let warned = run(&mut doc, "file.export", json!({ "format": "wav" }))["warnings"][0].clone();
+        let job = doc.export_start(&json!({ "format": "wav" })).unwrap();
+        let last = std::iter::repeat_with(|| doc.export_step(job).unwrap()).find(|report| report["finished"] == true).unwrap();
+        let told = doc.check().into_iter().find(|found| found.code == "music.tail-cut").map(|found| found.message);
+        assert_eq!((warned.as_str(), &last["cut"], &last["over"]), (told.as_deref(), &json!(told.is_some()), &json!(0.0)));
         (seconds, doc.check().into_iter().find(|found| found.code == "music.tail-cut").map(|found| found.message))
     };
     let (seconds, told) = cut(31);
@@ -664,4 +737,57 @@ fn a_one_shot_cut_at_the_end_is_told() {
     let (_, told) = cut(40);
     let told = told.unwrap();
     assert!(told.contains("a sampler still plays its recording") && told.contains("30 seconds") && told.contains("`oneShot`"), "{told}");
+}
+
+/// What the player waits for at the end of a song is what an export waits for: the rest of a recording a sampler
+/// plays to its end, and the next echo.
+#[test]
+fn the_player_waits_as_an_export_does() {
+    let mut doc = new();
+    let tail = |doc: &MusicDocument| {
+        let tail = doc.play_tail().unwrap();
+        (tail["rings"].as_u64().unwrap(), tail["echo"].as_u64().unwrap())
+    };
+    assert_eq!(tail(&doc), (0, 0));
+    let own = noise(RATE * 3);
+    let recording = run(&mut doc, "recording.add", json!({ "name": "Rain", "data": STANDARD.encode(wav(48_000, 2, &own)) }))["id"].clone();
+    let sampler = json!({ "kind": "sampler", "preset": "oneShot", "recording": recording, "params": { "root": 60 } });
+    let made = run(&mut doc, "track.add", json!({ "name": "Rain", "instrument": sampler }));
+    let (track, instrument) = (made["id"].clone(), made["instrument"].clone());
+    let notes = json!([{ "start": QUARTER, "duration": QUARTER / 4, "pitch": 60 }]);
+    let pattern = run(&mut doc, "pattern.add", json!({ "name": "One", "duration": BAR, "notes": notes }));
+    run(&mut doc, "clip.add", json!({ "track": track, "pattern": pattern["id"], "start": 0 }));
+    // From half a second on, for as long as the recording is at its own pitch.
+    let second = RATE as u64;
+    assert_eq!(tail(&doc), (second / 2 + 3 * second, 0));
+    run(&mut doc, "note.set", json!({ "notes": [{ "id": pattern["notes"][0], "pitch": 48 }] }));
+    assert_eq!(tail(&doc), (second / 2 + 6 * second, 0), "an octave lower it takes twice as long");
+    run(&mut doc, "note.set", json!({ "notes": [{ "id": pattern["notes"][0], "pitch": 36 }] }));
+    run(&mut doc, "instrument.set", json!({ "id": track, "params": { "start": 2_900 } }));
+    assert_eq!(tail(&doc), (second / 2 + 4 * second / 10, 0), "of a recording that begins late only the end is played");
+    run(&mut doc, "instrument.set", json!({ "id": track, "params": { "start": 3_100 } }));
+    assert_eq!(tail(&doc), (0, 0), "and nothing from behind its end");
+    run(&mut doc, "instrument.set", json!({ "id": track, "params": { "start": 0 } }));
+    run(&mut doc, "note.set", json!({ "notes": [{ "id": pattern["notes"][0], "pitch": 60 }] }));
+    // As it is tuned while the note sounds, not before.
+    for (at, rings) in [(QUARTER / 2, 3), (4 * QUARTER, 6)] {
+        let keys = json!([{ "time": 0, "value": -12, "easing": "hold" }, { "time": at, "value": 0 }]);
+        run(&mut doc, "automation.set", json!({ "id": instrument, "param": "tune", "keys": keys }));
+        assert_eq!(tail(&doc), (second / 2 + rings * second, 0), "tuned until {at}");
+    }
+    // A curve that goes below both its keys, to 12 semitones down or nearly: no less is waited for.
+    let keys = json!([{ "time": 0, "value": 0, "easing": [0.5, -6, 0.5, -6] }, { "time": 4 * QUARTER, "value": 6 }]);
+    run(&mut doc, "automation.set", json!({ "id": instrument, "param": "tune", "keys": keys }));
+    assert_eq!(tail(&doc), (second / 2 + 6 * second, 0), "tuned by a curve, within the limits of the parameter");
+    run(&mut doc, "automation.set", json!({ "id": instrument, "param": "tune", "keys": [] }));
+    run(&mut doc, "track.set", json!({ "id": track, "muted": true }));
+    assert_eq!(tail(&doc), (0, 0), "nobody hears it");
+    run(&mut doc, "track.set", json!({ "id": track, "muted": false }));
+    run(&mut doc, "instrument.set", json!({ "id": track, "params": { "oneShot": 0 } }));
+    assert_eq!(tail(&doc), (0, 0), "it stops with its note");
+    let effect = run(&mut doc, "effect.apply", json!({ "id": track, "effect": { "kind": "delay" } }))["id"].clone();
+    let (rings, echo) = tail(&doc);
+    assert!(rings == 0 && echo > second / 20 && echo < 10 * second, "{echo}");
+    run(&mut doc, "effect.set", json!({ "id": effect, "enabled": false }));
+    assert_eq!(tail(&doc), (0, 0), "an effect that is off");
 }

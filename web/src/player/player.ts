@@ -26,6 +26,12 @@ export type PlayedSound = { key: readonly [number, number]; frames: number; reco
 /** Reads samples of a sound: all of the left, then all of the right. */
 type ReadSound = (sound: PlayedSound, from: number, frames: number) => Promise<Uint8Array>
 
+/**
+ * What may still come when the song is over and nothing is heard, in samples: `rings`, up to where a
+ * sampler is at a recording it plays to its end, and `echo`, the longest silence between the echoes of a delay.
+ */
+export type Tail = { rings: number; echo: number }
+
 type Heard = { position?: number; at?: number; /** The last seek it knew of. */ jump?: number; peaks?: Float32Array; refused?: number; /** What the player says to a plan it refuses. */ why?: number; loaded?: number; full?: readonly [number, number]; /** The start of a part of a sound it has taken. */ took?: number }
 type Stats = { underrunEvents?: number }
 
@@ -45,8 +51,11 @@ const PARTS = 2
 const FADED = 500
 /** How loud the metronome is. */
 const CLICK = 0.35
-/** Once the song is over and this quiet, playing stops. */
-const OVER = 0.001
+/** Less loud than this is silence. */
+const QUIET = 0.001
+/** Once the song is over, playing stops after this long a silence, or this long after its end whatever sounds (seconds), as an export does. */
+const SILENCE = 0.5
+const LONGEST = 30
 
 export class Player {
   readonly state: Store<PlayerState> = createStore<PlayerState>({ playing: false, loop: null, looping: false, clicking: false, failure: null, dropouts: 0 })
@@ -64,6 +73,10 @@ export class Player {
   private strips: readonly string[] = []
   /** The end of the song in beats. */
   private end = 0
+  /** What comes after it, asked for once the song is over. */
+  private tail: { ask: (() => Promise<Tail>) | null; known: Tail | null } = { ask: null, known: null }
+  /** Where in the song something was heard last, in samples. */
+  private loud = 0
   private plans = 0
   /** The sounds the song plays, and those this audio thread has or is being sent. */
   private sounds: readonly PlayedSound[] = []
@@ -79,6 +92,13 @@ export class Player {
   private underWay = 0
   private goOn: (() => void) | null = null
   private sending: Promise<void> | null = null
+  /** What is on its way (`expect`); another set for another song. */
+  private coming = new Set<Promise<unknown>>()
+  /** How often sounds came (`came`), and up to which time `setSounds` was told of them. */
+  arrivals = 0
+  private known = 0
+  /** Whether playing begins once the audio thread has the sounds of the song: without them their first notes would be silent. */
+  private waits = false
   /** Where the song is, in samples, at `at` on the audio clock (seconds). */
   private heard = { position: 0, at: 0 }
   /** How often it was sent elsewhere: what was heard before the last time is not where the song is. */
@@ -134,6 +154,7 @@ export class Player {
 
   private fail(why: string): void {
     this.fault = why
+    this.waits = false
     this.state.set({ failure: why, playing: false })
   }
 
@@ -143,8 +164,8 @@ export class Player {
     this.sendPlan()
     this.sendSounds()
     this.sendLoop()
-    const { playing, clicking } = this.state.get()
-    this.send({ ...this.jump(), click: clicking ? CLICK : 0, play: playing })
+    this.send({ ...this.jump(), click: this.state.get().clicking ? CLICK : 0, play: false })
+    this.begin()
     // Keys that were pressed before it was there, and are still held.
     for (const [key, { track, pitch, velocity }] of this.held) {
       const strip = this.strips.indexOf(track)
@@ -160,6 +181,7 @@ export class Player {
   /** What sends the audio thread to where the song is now. */
   private jump(): { seek: number; jump: number } {
     this.jumps += 1
+    this.loud = 0
     return { seek: this.heard.position, jump: this.jumps }
   }
 
@@ -170,12 +192,52 @@ export class Player {
     this.send({ plan: bytes, id: this.plans }, [bytes])
   }
 
-  /** The sounds of the song as they are now; each is sent to the audio thread once, and is heard when all of it is there. */
-  setSounds(sounds: readonly PlayedSound[], read: ReadSound): void {
+  /**
+   * The sounds of the song as they were at the time `asOf` of `arrivals`; each is sent to the audio thread once, and is
+   * heard when all of it is there.
+   */
+  setSounds(sounds: readonly PlayedSound[], read: ReadSound | null, asOf = this.arrivals): void {
     this.sounds = sounds
     this.read = read
+    this.known = asOf
     this.again(this.unread)
     this.sendSounds()
+    this.begin()
+  }
+
+  /**
+   * Something of the song is on its way, as the recordings of a piano are: what is played before it is
+   * there waits for it, also when it cannot be had, until that is known. The answer lets go of the wait, when
+   * the song needs it no more; what takes its place is expected in the same turn.
+   */
+  expect(sounds: Promise<unknown>): () => void {
+    const { coming } = this
+    coming.add(sounds)
+    const over = () => {
+      // Those of another song are nothing to this one.
+      if (coming.delete(sounds) && coming === this.coming) this.begin()
+    }
+    void sounds.then(over, over)
+    return () => void Promise.resolve().then(over)
+  }
+
+  /** Sounds came that `setSounds` is to be told of: what is not played yet waits for that too. */
+  came(): void {
+    this.arrivals += 1
+  }
+
+  /** Whether the audio thread has every sound of the song that there is and that it has room for. */
+  private get whole(): boolean {
+    return !this.coming.size && this.known === this.arrivals && !this.sending && this.sounds.every(({ key }) => this.sent.has(key.join()))
+  }
+
+  /** Plays, when that was asked for and nothing is waited for. */
+  private begin(): void {
+    if (!this.waits || !this.node || !this.plan || !this.whole) return
+    this.waits = false
+    this.heard = { ...this.heard, at: this.context?.currentTime ?? 0 }
+    this.send({ play: true })
+    this.draw()
   }
 
   private sendSounds(): void {
@@ -202,6 +264,7 @@ export class Player {
       .finally(() => {
         this.sending = null
         this.sendSounds()
+        this.begin()
       })
   }
 
@@ -216,8 +279,8 @@ export class Player {
     node.port.postMessage({ sound: sound.key, frames: sound.frames })
     for (let from = 0; from < sound.frames; from += PART) {
       const part = (await read(sound, from, Math.min(PART, sound.frames - from))).slice().buffer
-      // Another audio thread is told anew.
-      if (this.node !== node || this.noRoom.has(sound.key.join())) return
+      // Another audio thread is told anew; and no song plays it any more once it is closed.
+      if (this.node !== node || this.noRoom.has(sound.key.join()) || !this.read) return
       node.port.postMessage({ part, from }, [part])
       this.underWay += 1
       if (this.underWay >= PARTS) await new Promise<void>((resolve) => (this.goOn = resolve))
@@ -275,25 +338,40 @@ export class Player {
       this.draw()
     }
     const { playing, loop, looping } = this.state.get()
-    if (!playing) return
+    if (!playing || this.waits) return
     const stats = (this.context as (AudioContext & { playbackStats?: Stats }) | null)?.playbackStats
     if (stats?.underrunEvents) this.state.set({ dropouts: stats.underrunEvents })
     const end = this.sample(this.end)
     // A loop goes on; from behind it, the song plays to its end.
     const round = looping && loop !== null && position <= this.sample(loop.end)
     // As it is now, not at its loudest since the last picture: a page nobody sees draws none.
-    if (end > 0 && position > end && !round && peaks?.every((peak) => peak < OVER)) this.halt(end)
+    if (!peaks?.every((peak) => peak < QUIET)) this.loud = position
+    if (end > 0 && position > end && !round && this.isOver(position, end)) this.halt(end)
+  }
+
+  /** Whether nothing more is to come at `position`, after the song's `end`. */
+  private isOver(position: number, end: number): boolean {
+    if (position >= end + LONGEST * this.rate) return true
+    const { tail } = this
+    if (tail.ask) {
+      // The engine of a song that was replaced answers no more.
+      void tail.ask().catch(() => ({ rings: 0, echo: 0 })).then((known) => (tail.known = known))
+      tail.ask = null
+    }
+    const { known } = tail
+    return known !== null && position - Math.max(end, this.loud, known.rings) >= SILENCE * this.rate + known.echo
   }
 
   /**
    * The song as it is now: what is played (`playPlan`; `null` when the engine makes none, and `refusal`
-   * why), its time, its strips by track id and its end in beats.
+   * why), its time, its strips by track id, its end in beats and what tells what comes after it.
    */
-  load(plan: Uint8Array | null, time: SongTime, strips: readonly string[], end: number, refusal: string | null = null): void {
+  load(plan: Uint8Array | null, time: SongTime, strips: readonly string[], end: number, tail: () => Promise<Tail>, refusal: string | null = null): void {
     const before = this.time
     const beat = this.beat()
     this.time = time
     this.end = end
+    this.tail = { ask: tail, known: null }
     this.refusal = refusal
     if (plan) {
       this.plan = plan
@@ -305,6 +383,30 @@ export class Player {
     if (before && Math.abs(before.seconds(beat) - time.seconds(beat)) > 1e-6) this.seek(beat)
   }
 
+  /** Forgets the song: it is closed, and another may take its place. What is heard of it stops, and its loop is let go of. */
+  reset(): void {
+    for (const [key, { track }] of this.held) {
+      const strip = this.strips.indexOf(track)
+      if (strip >= 0) this.send({ off: [strip, key] })
+    }
+    this.held.clear()
+    // First, so that nothing that is let go of here starts what was to be played.
+    this.halt(0)
+    this.coming = new Set()
+    this.setSounds([], null)
+    this.setLoop(null)
+    // What the audio thread has of it is not heard any more, however long the next song takes to be ready there.
+    this.send({ gone: true })
+    this.time = null
+    this.plan = null
+    this.refusal = null
+    this.strips = []
+    this.end = 0
+    this.tail = { ask: null, known: null }
+    this.peaks = new Float32Array()
+    this.state.set({ failure: this.fault })
+  }
+
   private sample = (beat: number) => Math.round((this.time?.seconds(beat) ?? 0) * this.rate)
 
   /** The beat that is heard now. */
@@ -312,7 +414,7 @@ export class Player {
     if (!this.time) return 0
     const { playing, loop, looping } = this.state.get()
     let { position } = this.heard
-    if (playing && this.context) {
+    if (playing && !this.waits && this.context) {
       const late = this.context.outputLatency || this.context.baseLatency || 0
       position += (this.context.currentTime - late - this.heard.at) * this.rate
       const [from, to] = loop && looping ? [this.sample(loop.start), this.sample(loop.end)] : [0, 0]
@@ -329,10 +431,9 @@ export class Player {
     const { loop, looping } = this.state.get()
     // Past the end there is nothing to hear.
     if (this.end > 0 && this.heard.position >= this.sample(this.end)) this.seek(looping && loop ? loop.start : 0)
-    this.heard = { ...this.heard, at: this.context?.currentTime ?? 0 }
+    this.waits = true
     this.state.set({ playing: true })
-    this.send({ play: true })
-    this.draw()
+    this.begin()
   }
 
   pause(): void {
@@ -340,6 +441,7 @@ export class Player {
   }
 
   private halt(position: number): void {
+    this.waits = false
     this.state.set({ playing: false })
     this.heard = { position, at: this.context?.currentTime ?? 0 }
     this.send({ play: false, ...this.jump() })
@@ -423,6 +525,7 @@ export class Player {
     this.taken(0)
     this.starting = null
     this.fault = null
+    this.waits = false
     this.state.set({ playing: false })
   }
 }

@@ -182,6 +182,35 @@ fn v10_sections_lie_on_bar_lines() {
 }
 
 #[test]
+fn v10_a_section_is_made_of_whole_phrases() {
+    let phrase = |state: &KdmState| read(state).section(&id("main")).unwrap().phrase.map(kition_music_kdm::Beat::units);
+    // Four bars are no phrases of three: two and four are as near.
+    let state = after(|tx| tx.set(&id("main"), "phrase", json!(3 * BAR)).unwrap());
+    assert_eq!(phrase(&state), Some(2 * BAR));
+    // Of what is left of it when another begins inside it.
+    let state = after(|tx| {
+        tx.set(&id("main"), "phrase", json!(4 * BAR)).unwrap();
+        add(tx, "song", "sections", "Section", "end", json!({ "name": "End", "start": 5 * BAR, "duration": BAR, "fit": "fixed" }));
+    });
+    assert_eq!((read(&state).section(&id("main")).unwrap().duration.units(), phrase(&state)), (3 * BAR, Some(3 * BAR)));
+    // Two bars of four and three of three are one phrase at most.
+    let quarter = BAR / 4;
+    let under = |own: i64, meters: &[(i64, i64)]| {
+        let meters: Vec<_> = meters.iter().map(|(start, beats)| json!({ "start": start * quarter, "numerator": beats, "denominator": 4 })).collect();
+        after(|tx| {
+            tx.set(&root_id(), "map", json!({ "tempos": [{ "start": 0, "bpm": 120 }], "meters": meters })).unwrap();
+            tx.set(&id("main"), "phrase", json!(own * quarter)).unwrap();
+        })
+    };
+    let state = under(4, &[(0, 4), (16, 3)]);
+    assert_eq!((read(&state).section(&id("main")).unwrap().duration.units(), phrase(&state)), (17 * quarter, Some(17 * quarter)));
+    // From quarter 8 to 24. Its phrases end on bar lines when the bars before them are of other lengths too, and what
+    // is a whole number of the first bar may end inside another.
+    assert_eq!(phrase(&under(7, &[(0, 4), (8, 3), (11, 5), (16, 4)])), Some(8 * quarter));
+    assert_eq!(phrase(&under(8, &[(0, 4), (12, 3)])), Some(16 * quarter));
+}
+
+#[test]
 fn v11_what_overlaps_ends_where_the_next_starts() {
     let state = after(|tx| {
         tx.set(&id("c2"), "start", json!(BAR)).unwrap();

@@ -1,4 +1,4 @@
-//! One way per thing (the agent interface standard, kition-sdk `docs/standards/agent-interface.md`):
+//! One way per thing (the agent interface standard, kition-base `docs/standards/agent-interface.md`):
 //! what an agent is offered is exactly what the kit takes, through Kition's tools and the real
 //! `kition-music` process.
 //!

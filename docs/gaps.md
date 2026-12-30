@@ -40,24 +40,20 @@ Every known shortfall of Kition Music, from the feature catalogue. Update the fe
 - **Recordings are held decoded:** an hour of them, the most a song has, takes about 1.4 GB of the engine's
   memory at 48 kHz, beside what the player holds of those that are played. A song whose file carries them
   has its last saved file in memory too, so that the next save compresses only what is new.
-- **An audio file an agent adds in an open editor goes through the engine:** it gives the file's bytes, or a
-  path the host lends; the editor then has the host keep them. It does not name a file attached to the
-  conversation, which the published editor SDK cannot do yet. Its bytes stay in the song's file as well.
+- **An audio file an agent adds in an open editor is given by its bytes or its path:** it cannot name a file
+  attached to the conversation. The host keeps it before the command runs; through a host that keeps no files
+  the command is refused, as a person's import is.
 - **A copy of a song elsewhere has no bytes until its host has them:** changes exchanged between copies name
   an audio file and do not hold it. Until the host hands it over, the recording is missing there.
 - **A song file from an editor whose host keeps audio files does not carry them:** a program without that
   host, as `kition-music` by itself, also on the same machine, refuses to measure such a song or to export it
   as sound until the same files are added again.
-- **A draft in the editor has no audio files of its own yet:** a sound an agent adds by its bytes in a draft
-  is missing after the draft is merged, and sounds the host keeps are missing in the draft.
 - **The most a song has is asked for when something is added:** two people who each add nearly an hour of
   recordings have a song of nearly two when their changes come together. An hour of it is decoded; the
   recordings beyond it are silent, and `music.missing-recording` names them. A song that comes to more than
   200,000 notes or 20,000 clips that way keeps them all, and takes no more.
 - **The file of a deleted recording stays in memory for an undo** when no host keeps it, and counts toward the
   1 GB of audio files until the song is saved and opened again.
-- **`music_export` does not pass on a warning:** the answer of `file.export` says which recordings a MIDI file
-  leaves out; the agent tool answers only the file.
 - **A long song is not measured by `music_check`:** it reports `music.measure-pending`, and checks the
   sound after `song.measure` has rendered it.
 - **An export has a largest size:** the editor writes at most 512 MB for one file (about half an hour of

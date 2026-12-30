@@ -87,21 +87,68 @@ function partsOf(song: Song, clips: readonly Clip[]): readonly Joined[] {
   return parts
 }
 
-/** The notes of a clip, small: over and over when it is longer than its pattern, and those held since `heard`, before it. */
-function drawNotes(context: CanvasRenderingContext2D, frame: Frame, clip: Clip, heard: number, length: number, notes: readonly Note[], top: number, height: number) {
-  if (!notes.length || length <= 0) return
-  let [low, high] = [127, 0]
+type Shape = Pick<Note, 'pitch' | 'start' | 'duration' | 'muted'>
+/** What is worked out once of the notes of a pattern: the lowest and the highest, and how they look at a zoom. */
+type Look = { low: number; high: number; at?: string; gathered?: readonly Shape[] }
+const looks = new WeakMap<readonly Note[], Look>()
+function lookOf(notes: readonly Note[]): Look {
+  const known = looks.get(notes)
+  if (known) return known
+  const look: Look = { low: 127, high: 0 }
   for (const note of notes) {
-    low = Math.min(low, note.pitch)
-    high = Math.max(high, note.pitch)
+    look.low = Math.min(look.low, note.pitch)
+    look.high = Math.max(look.high, note.pitch)
   }
+  looks.set(notes, look)
+  return look
+}
+
+/** The notes as they look where `unit` beats are a pixel: those at one height that touch are one. */
+function gathered(notes: readonly Note[], length: number, unit: number, step: number): readonly Shape[] {
+  const rows = new Map<number, { pitch: number; start: number; duration: number; muted: boolean }[]>()
+  for (const { pitch, start, duration } of notes.filter((note) => !note.muted && note.start < length).sort((one, other) => one.start - other.start)) {
+    const row = Math.round(pitch * step)
+    const held = rows.get(row) ?? []
+    rows.set(row, held)
+    const last = held.at(-1)
+    if (last && start <= last.start + last.duration + unit) last.duration = Math.max(last.duration, start + duration - last.start)
+    else held.push({ pitch, start, duration, muted: false })
+  }
+  return [...rows.values()].flat()
+}
+
+/** So many notes of a clip are drawn one by one, and so many more for each pixel of it: more are not told apart. */
+const APIECE = 64
+const DENSE = 16
+
+/**
+ * The notes of a clip, small: over and over when it is longer than its pattern, and those held since `heard`, before
+ * it. However many notes there are and however short the pattern is, no more is drawn than can be seen.
+ */
+function drawNotes(context: CanvasRenderingContext2D, frame: Frame, clip: Clip, heard: number, length: number, all: readonly Note[], top: number, height: number) {
+  if (!all.length || length <= 0) return
+  const look = lookOf(all)
+  const { low, high } = look
   const span = Math.max(12, high - low + 1)
   const base = (low + high) / 2 + span / 2
   const step = height / span
   const thick = Math.max(1.5, Math.min(4, step))
   const [from, to] = [Math.max(clip.start, frame.from), Math.min(clip.start + clip.duration, lastOf(frame))]
+  if (to <= from) return
   // A note of the round before may still sound.
   const first = Math.floor((from - clip.start + clip.sourceIn) / length) - 1
+  let notes: readonly Shape[] = all
+  if (((to - from) / length + 2) * all.length > APIECE + DENSE * wideAs(frame, to - from)) {
+    const unit = beatOf(frame, 1) - frame.from
+    const at = `${length} ${unit}`
+    if (look.at !== at) Object.assign(look, { at, gathered: gathered(all, length, unit, step) })
+    notes = look.gathered ?? []
+    // All its rounds are in each pixel.
+    if (length < unit) {
+      for (const { pitch } of notes) context.fillRect(xOf(frame, from), top + (base - pitch - 0.5) * step, Math.max(1, wideAs(frame, to - from) - 0.5), thick)
+      return
+    }
+  }
   for (let pass = first; ; pass += 1) {
     const begin = clip.start - clip.sourceIn + pass * length
     if (begin >= to) break
@@ -109,7 +156,8 @@ function drawNotes(context: CanvasRenderingContext2D, frame: Frame, clip: Clip, 
       if (note.muted || note.start >= length) continue
       const start = Math.max(clip.start, begin + note.start)
       const end = Math.min(clip.start + clip.duration, begin + note.start + note.duration)
-      if (begin + note.start < heard || end <= from || start >= to) continue
+      // Those that are drawn as one are not over where the first of them began.
+      if (begin + note.start + (notes === all ? 0 : note.duration) < heard || end <= from || start >= to) continue
       context.fillRect(xOf(frame, start), top + (base - note.pitch - 0.5) * step, Math.max(1, wideAs(frame, end - start) - 0.5), thick)
     }
   }
@@ -171,7 +219,10 @@ function drawClip(context: CanvasRenderingContext2D, colours: Colours, frame: Fr
   if (pattern) {
     drawNotes(context, frame, clip, from, pattern.duration, shown.notes.get(pattern.id) ?? [], y + 16, height - 20)
     // Where the pattern begins again.
-    for (let at = clip.start - (clip.sourceIn % pattern.duration) + pattern.duration; at < clip.start + clip.duration && wideAs(frame, pattern.duration) > 6; at += pattern.duration) {
+    const [round, end] = [pattern.duration, Math.min(clip.start + clip.duration, lastOf(frame))]
+    const again = clip.start - (clip.sourceIn % round) + round
+    // Not those before what is in sight: a clip may be as long as the song.
+    for (let at = again + Math.max(0, Math.ceil((frame.from - again) / round)) * round; at < end && wideAs(frame, round) > 6; at += round) {
       context.globalAlpha = 0.5 * alpha
       context.fillRect(Math.round(xOf(frame, at)), y, 1, 5)
       context.fillRect(Math.round(xOf(frame, at)), y + height - 5, 1, 5)

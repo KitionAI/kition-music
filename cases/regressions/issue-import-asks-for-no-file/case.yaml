@@ -1,0 +1,27 @@
+format: 1
+id: regressions/issue-import-asks-for-no-file
+feature: music.editor.open
+intent: >-
+  File > Import asks for a MIDI file and adds its tracks as one step to undo, and one that is let go of
+  over the editor comes in the same way. A file whose tempos or time signatures no song can have may
+  come in without them. The menu row was refused at once, for want of a file nobody was asked for, and a
+  dropped file was told to be no sound.
+layer: gate
+dimension: function
+source:
+  kind: synthetic
+  from: "MIDI files written by the test"
+  license: owned
+input: []
+steps:
+  - exec:
+      cmd: [node, web/tests/import.mjs, chromium]
+  - exec:
+      cmd: [node, web/tests/import.mjs, webkit]
+expected:
+  - { actual: "out:exec", compare: exit, value: 0 }
+  - { actual: "out:exec", compare: exit, value: 0 }
+since: "2026-12-28"
+timeout_s: 60
+requires: [chromium, webkit]
+tags: [browser]

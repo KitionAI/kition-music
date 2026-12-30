@@ -1,6 +1,6 @@
 import { words } from './words'
 
-/** Sounds from files, the sampler that plays them, and varied notes. */
+/** Sounds and notes from files, the sampler that plays the sounds, and varied notes. */
 export const RECORDINGS = words({
   en: {
     'recording.one': 'Sound',
@@ -20,8 +20,15 @@ export const RECORDINGS = words({
     'recording.missing': '{name}: sound not found',
     'recording.otherLength': '{name}: the file is not as long as this sound',
     'recording.reading': 'Reading {name}…',
+    'midi.pick': 'Choose a MIDI file',
+    'midi.tooLarge': '{name} is larger than 32 MB, which no MIDI file of a song is.',
+    'midi.notesOnlyTitle': 'Import the notes only?',
+    'midi.notesOnly': 'A song cannot have the tempos and time signatures of {name}. Its notes can be imported without them, and are played at the tempo of this song.',
+    'midi.importNotes': 'Import Notes Only',
     'recording.noNotes': 'This track plays sounds from files. It has no notes.',
     'export.notesOnly': 'A MIDI file holds notes only. The sounds from files are not in it.',
+    'export.over': 'The song is {over} dB too loud for its file, and is distorted there. Turn the master down, or export 32-bit floating point.',
+    'export.cut': 'Something still sounds 30 seconds after the end of the song. The file stops there.',
     'track.audio': 'Audio',
     'track.audioEmpty': 'Drop a sound file here',
     'notes.humanize': 'Vary Timing and Velocity',
@@ -44,8 +51,15 @@ export const RECORDINGS = words({
     'recording.missing': '{name}：找不到声音',
     'recording.otherLength': '{name}：文件的长度与这个声音不符',
     'recording.reading': '正在读取“{name}”…',
+    'midi.pick': '选择 MIDI 文件',
+    'midi.tooLarge': '“{name}”超过 32 MB，歌曲的 MIDI 文件不会这么大。',
+    'midi.notesOnlyTitle': '只导入音符？',
+    'midi.notesOnly': '歌曲不能使用“{name}”中的速度和拍号。可以只导入其中的音符，按这首歌的速度播放。',
+    'midi.importNotes': '只导入音符',
     'recording.noNotes': '这条轨道播放文件中的声音，没有音符。',
     'export.notesOnly': 'MIDI 文件只有音符，文件中的声音不在里面。',
+    'export.over': '这首歌比文件能容纳的最大音量高 {over} dB，文件中会失真。请调低总输出，或导出为 32 位浮点。',
+    'export.cut': '歌曲结束 30 秒后仍有声音，文件到这里为止。',
     'track.audio': '音频',
     'track.audioEmpty': '把声音文件拖到这里',
     'notes.humanize': '让时间和力度略有变化',

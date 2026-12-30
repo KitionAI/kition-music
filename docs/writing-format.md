@@ -68,7 +68,7 @@ No schema states a default; the parameter descriptions name the defaults that ex
   - `name` string, required, The name, 1 to 200 characters
 - `song.setTempo` (writes): Sets all of the song's tempos, in place of those it has. Notes keep their beats, so the song gets longer or shorter in seconds; its new length is answered.
   - `tempos` object[], its positions in quarter notes, required, The tempos, the first at 0, in order
-- `song.setMeter` (writes): Sets all of the song's time signatures, in place of those it has; each starts on a bar line of the one before. Refused when a section would no longer lie on bar lines.
+- `song.setMeter` (writes): Sets all of the song's time signatures, in place of those it has; each starts on a bar line of the one before. Refused when a section would no longer lie on bar lines, or its phrases would no longer be whole bars.
   - `meters` object[], its positions in quarter notes, required, The time signatures, the first at 0, in order
 - `song.fit` (writes): Makes the song as long as asked, to the end of its last section: repeats or drops whole phrases of the sections whose fit is `repeat`, then changes the tempo a little. When that cannot reach it, nothing changes and the nearest lengths are named.
   - `duration` number, seconds, required, How long the song is to be, without what rings on after it

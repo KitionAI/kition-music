@@ -77,6 +77,7 @@ The editor (`web/`) and its development host:
 cd web && pnpm install
 pnpm engine                  # the engine and the player as WebAssembly into public/engine
 pnpm dev                     # dev.html opens public/sample/Sample.kmusic
+pnpm test:unit               # tests/unit.mjs: the player and the editor's reckoning, without a browser
 pnpm test:open               # tests/open.mjs in Chromium and WebKit (proxy variables unset)
 pnpm test:arrange            # tests/arrange.mjs: the arrangement by hand, in both
 pnpm test:tempo              # tests/tempo.mjs: the tempo and its changes by hand, in both
@@ -85,6 +86,7 @@ pnpm test:panels             # tests/panels.mjs: the mixer, the sounds and the a
 pnpm test:write              # tests/write.mjs: a song from nothing, in both
 pnpm test:play               # tests/play.mjs: the song is heard, in both
 pnpm test:export             # tests/export.mjs: the WAV files of the export dialog, in both
+pnpm test:import             # tests/import.mjs: MIDI files chosen and let go of over the editor, in both
 pnpm test:recordings         # tests/recordings.mjs: sounds from files, shown, played and opened again, in both
 pnpm test:instruments        # tests/instruments.mjs: the recorded instruments, fetched when they are played, in both
 ```

@@ -267,7 +267,7 @@ fn files() -> Vec<KitCommand> {
                     "extension": text("Its extension, without the dot"),
                     "name": text("A name for the file"),
                     "base64": text("The file's bytes, base64; a `.wav` file is in `outputs`"),
-                    "warnings": ids("What is heard in the song and is not in the file, a sentence each"),
+                    "warnings": ids("What is heard in the song and is not in the file, a sentence each: the recordings, of a `.mid` file; of a `.wav` file what is louder than it holds, and what still sounds 30 seconds after the end"),
                     "outputs": list("The `.wav` files, for the host to take", json!({
                         "id": need(not_a_file(text("Names the file for the host"))),
                         "suggestedName": need(text("A name for the file")),
@@ -388,7 +388,7 @@ fn song() -> Vec<KitCommand> {
             change(
                 "song.setMeter",
                 "Time signature",
-                "Sets all of the song's time signatures, in place of those it has; each starts on a bar line of the one before. Refused when a section would no longer lie on bar lines.",
+                "Sets all of the song's time signatures, in place of those it has; each starts on a bar line of the one before. Refused when a section would no longer lie on bar lines, or its phrases would no longer be whole bars.",
                 json!({ "meters": need(list("The time signatures, the first at 0, in order", json!({
                     "start": need(beat("From where on")),
                     "numerator": need(node("integer", "Beats in a bar: the 6 of 6/8")),

@@ -1,0 +1,22 @@
+format: 1
+id: regressions/issue-fit-after-a-time-signature
+feature: music.fit
+intent: >-
+  What song.fit answers is how long the song is. A time signature under which the phrases of a section
+  are no whole bars is refused, as one that leaves a section off its bar lines is; it was taken, the
+  file then opened with a phrase the section is not made of, and song.fit left music out that it still
+  counted.
+layer: gate
+dimension: function
+source:
+  kind: synthetic
+  from: "a song with a section of phrases that is given other time signatures"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-music-model, test: fit, filter: a_section_stays_made_of_whole_phrases }
+  - cargo-test: { package: kition-music-kdm, test: repair, filter: v10_a_section_is_made_of_whole_phrases }
+  - cargo-test: { package: kition-music-model, test: fit, filter: phrases_end_on_the_bar_lines_there_are }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-28"

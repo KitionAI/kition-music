@@ -1,0 +1,24 @@
+format: 1
+id: regressions/issue-large-songs-without-bound
+feature: music.large
+intent: >-
+  What a song can ask for is bounded, and refused in words before there is no memory left for it: the
+  points of all its automations across a tempo ramp, and the notes of all tracks together in a MIDI
+  file, as they are for playing. As many clips as a song may have are moved at once in a moment; the
+  time grew with the third power of how many there were.
+layer: gate
+dimension: function
+source:
+  kind: synthetic
+  from: "songs built with the kit's own commands: automations across a ramp as long as a song, tracks that play over a million notes together, and 20,000 clips moved at once"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-music-model, test: score, filter: automations_across_a_long_ramp_are_bounded }
+  - cargo-test: { package: kition-music-model, test: play, filter: a_file_has_no_more_notes_than_a_song_plays }
+  - cargo-test: { package: kition-music-model, test: commands, filter: all_clips_of_a_song_move_in_a_moment }
+  - cargo-test: { package: kition-music-model, test: play, filter: many_sends_are_followed_in_a_moment }
+  - cargo-test: { package: kition-music-model, test: score, filter: a_point_of_a_curve_on_a_step_is_one }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-28"

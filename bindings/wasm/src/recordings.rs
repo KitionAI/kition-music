@@ -60,12 +60,18 @@ impl File {
     fn is_free(&self) -> bool {
         !self.carried && self.waits.is_none_or(|waits| waits.passed)
     }
+
+    /// Whether it is here for a command that is about to run: it takes no room until that names it.
+    fn is_staged(&self) -> bool {
+        self.waits.is_some_and(|waits| waits.duration.is_none() && !waits.passed)
+    }
 }
 
 #[derive(Clone, Copy)]
 pub(crate) struct Waits {
-    /// How long it sounds, in ticks.
-    duration: i64,
+    /// How long it sounds, in ticks, which are kept for it in the hour a song has. One that was only staged
+    /// ([`MusicDocument::stage_asset`]) has none of it.
+    duration: Option<i64>,
     /// Whether an edit was made since that does not name it. Another may still, as when a person goes on
     /// working while files are read; it gives way when there is no room for the next one.
     passed: bool,
@@ -268,7 +274,7 @@ impl Shelf {
         let beside = beside.filter(|(_, file)| passed || !file.waits.is_some_and(|waits| waits.passed));
         let long = beside.filter_map(|(hash, file)| {
             let sound = decoded.get(hash).and_then(|kept| kept.sound.as_ref().ok()).map(|(long, _)| *long);
-            file.waits.map(|waits| waits.duration).or(sound)
+            file.waits.map_or(sound, |waits| waits.duration)
         });
         recorded(model) + long.sum::<i64>()
     }
@@ -278,7 +284,7 @@ impl Shelf {
     fn size(&self, model: &SongModel, but: &str) -> u64 {
         let away = model.recordings.iter().filter_map(|recording| Some((recording.asset.hash()?, recording.asset.size?)));
         let away: BTreeMap<&str, u64> = away.filter(|(hash, _)| *hash != but && !self.files.contains_key(*hash)).collect();
-        let held = self.files.iter().filter(|(hash, _)| *hash != but).map(|(_, file)| file.bytes.len() as u64);
+        let held = self.files.iter().filter(|(hash, file)| *hash != but && !file.is_staged()).map(|(_, file)| file.bytes.len() as u64);
         held.chain(away.into_values()).fold(0, u64::saturating_add)
     }
 
@@ -315,7 +321,7 @@ impl Shelf {
         beside.sort_unstable();
         for (_, _, hash) in beside {
             let Some(file) = self.files.get(&hash) else { continue };
-            let passed = file.waits.filter(|waits| waits.passed).map_or(0, |waits| waits.duration);
+            let passed = file.waits.filter(|waits| waits.passed).and_then(|waits| waits.duration).unwrap_or(0);
             let (size, is_free) = (file.bytes.len() as u64, file.is_free() || all && file.waits.is_none());
             if bytes > 0 && is_free || ticks > 0 && passed > 0 {
                 bytes = bytes.saturating_sub(size);
@@ -413,6 +419,26 @@ fn type_of(bytes: &[u8]) -> &'static str {
     }
 }
 
+/// The hash in `reference`, refused when `bytes` are those of another file.
+fn hash_of<'a>(reference: &'a str, bytes: &[u8]) -> Result<&'a str, String> {
+    let hash = asset_hash_of(reference)
+        .ok_or_else(|| invalid(format!("{reference:?} names no file the host keeps, which is `kition-asset:` and 64 digits and letters")))?;
+    let own = sha256_hex(bytes);
+    if own != hash {
+        return Err(invalid(format!("the bytes are not those of {reference}: they are those of {}", asset_ref(&own))));
+    }
+    Ok(hash)
+}
+
+/// A file as a page is told of it.
+fn told(asset: &AssetRef) -> Value {
+    let mut told = json!({ "ref": asset.asset, "mime": asset.mime });
+    if let (Some(name), Some(told)) = (&asset.name, told.as_object_mut()) {
+        told.insert("name".into(), json!(name));
+    }
+    told
+}
+
 fn unavailable(message: impl std::fmt::Display) -> String {
     format!("unavailable: {message}")
 }
@@ -422,26 +448,35 @@ fn bytes_of(samples: impl Iterator<Item = f32>) -> Vec<u8> {
 }
 
 impl MusicDocument {
-    /// `recording.add {name, path | data, mimeType | asset}`.
-    pub(crate) fn add_recording(&mut self, params: &Value, origin: &Origin) -> Result<Value, String> {
+    /// The audio file `recording.add {path | data, mimeType | asset}` is given, and its bytes when the host does not
+    /// keep them. It is not read when it and `beside`, the bytes that were read for the same command, are too many.
+    fn file_of(&self, params: &Value, beside: u64) -> Result<(AssetRef, Option<Vec<u8>>), String> {
         let given = |key: &str| params.get(key).filter(|value| !value.is_null());
         let text = |key: &str| given(key).map(|value| value.as_str().ok_or_else(|| invalid(format!("`{key}` must be a string")))).transpose();
         let mime = text("mimeType")?;
         if mime.is_some() && given("data").is_none() {
             return Err(invalid("`mimeType` goes with `data`"));
         }
-        let (asset, bytes) = match (text("path")?, text("data")?, given("asset")) {
+        // One that is too large to be added is read only when it may be one the song has already.
+        let fits = |size: u64| -> Result<(), String> {
+            if !self.model().recordings.iter().any(|recording| recording.asset.size.is_none_or(|own| own == size)) {
+                check_size(size, self.shelf.most)?;
+            }
+            if beside > 0 {
+                check_sizes(beside.saturating_add(size), 0)?;
+            }
+            Ok(())
+        };
+        Ok(match (text("path")?, text("data")?, given("asset")) {
             (Some(path), None, None) => {
-                // One that is too large to be added is read only when it may be one the song has already.
-                let size = kition_kit::host::size(path)?;
-                if !self.model().recordings.iter().any(|recording| recording.asset.size.is_none_or(|own| own == size)) {
-                    check_size(size, self.shelf.most)?;
-                }
+                fits(kition_kit::host::size(path)?)?;
                 let bytes = kition_kit::host::read(path)?;
                 let file = path.rsplit(['/', '\\']).next().unwrap_or(path);
                 (AssetRef::of_bytes(&bytes, type_of(&bytes)).with_name(file), Some(bytes))
             }
             (None, Some(data), None) => {
+                let filled = data.bytes().rev().take_while(|end| *end == b'=').count();
+                fits((data.len() / 4 * 3).saturating_sub(filled) as u64)?;
                 let bytes = STANDARD.decode(data).map_err(|error| invalid(format!("`data` is not base64: {error}")))?;
                 (AssetRef::of_bytes(&bytes, mime.filter(|mime| !mime.trim().is_empty()).unwrap_or(type_of(&bytes))), Some(bytes))
             }
@@ -457,7 +492,29 @@ impl MusicDocument {
                 (asset.with_size(size), None)
             }
             _ => return Err(invalid("give the audio file as one of `path`, `data` and `asset`")),
-        };
+        })
+    }
+
+    /// Reads the audio file `recording.add` would add, for a page to have its host keep it: its bytes, then `{ref,
+    /// mime, name?}` as JSON, then how many bytes that has, in four, the lowest first. `beside` is how many bytes
+    /// were read before for the same command. Nothing is held, and whether the song has room is for the command to say.
+    pub fn read_recording(&self, params: &Value, beside: u64) -> Result<Vec<u8>, String> {
+        let (asset, bytes) = self.file_of(params, beside)?;
+        let bytes = Arc::new(bytes.unwrap_or_else(|| self.asset_bytes(&asset.asset)));
+        // Its start tells whether it is a sound at all: a host need not keep one that is none.
+        if let Err(Silent::Unreadable(why)) = decode(&bytes, self.model().sample_rate, 0) {
+            return Err(why);
+        }
+        let mut read = Arc::unwrap_or_clone(bytes);
+        let told = told(&asset).to_string();
+        read.extend(told.as_bytes());
+        read.extend(u32::try_from(told.len()).unwrap_or_default().to_le_bytes());
+        Ok(read)
+    }
+
+    /// `recording.add {name, path | data, mimeType | asset}`.
+    pub(crate) fn add_recording(&mut self, params: &Value, origin: &Origin) -> Result<Value, String> {
+        let (asset, bytes) = self.file_of(params, 0)?;
         let hash = asset.hash().unwrap_or_default().to_owned();
         let is_new = !self.shelf.files.contains_key(&hash);
         let model = self.session.model();
@@ -476,7 +533,8 @@ impl MusicDocument {
         self.shelf.give_way(self.session.model(), false);
         self.changed(&damage);
         // Only the host's own reference says that a host keeps the bytes; the song's file carries any other.
-        let carried = given("asset").is_none() && self.shelf.files.get_mut(&hash).is_some_and(|file| !std::mem::replace(&mut file.carried, true));
+        let kept = params.get("asset").is_some_and(|asset| !asset.is_null());
+        let carried = !kept && self.shelf.files.get_mut(&hash).is_some_and(|file| !std::mem::replace(&mut file.carried, true));
         if carried && answer.get("added") == Some(&json!(false)) {
             // The song had the recording and lacked its file, or its file did: there is something to save.
             self.revision += 1;
@@ -582,7 +640,7 @@ impl MusicDocument {
     /// What the tracks of recordings are called that are heard: a file of notes has none of them.
     pub(crate) fn heard_recordings(&self) -> Vec<&str> {
         let model = self.model();
-        let heard = play::heard(model);
+        let heard = play::heard_at_all(model);
         let audio = model.tracks.iter().filter(|track| track.kind == TrackKind::Audio && heard.get(&track.id) == Some(&true));
         audio.filter(|track| played_by(model, track).next().is_some()).map(|track| track.name.as_str()).collect()
     }
@@ -593,13 +651,6 @@ impl MusicDocument {
         let mut seen = BTreeSet::new();
         let held = self.model().recordings.iter().map(|recording| &recording.asset);
         let held = held.filter(|asset| self.shelf.bytes(&asset.asset).is_some() && seen.insert(&asset.asset));
-        let told = |asset: &AssetRef| {
-            let mut told = json!({ "ref": asset.asset, "mime": asset.mime });
-            if let (Some(name), Some(told)) = (&asset.name, told.as_object_mut()) {
-                told.insert("name".into(), json!(name));
-            }
-            told
-        };
         held.map(told).collect()
     }
 
@@ -617,12 +668,7 @@ impl MusicDocument {
     /// Takes the bytes of a file the host keeps, whether or not the song names it yet: how long it
     /// sounds, in ticks. Refused when they are not the bytes the reference names, or are no sound.
     pub fn give_asset(&mut self, reference: &str, bytes: Vec<u8>) -> Result<i64, String> {
-        let hash = asset_hash_of(reference)
-            .ok_or_else(|| invalid(format!("{reference:?} names no file the host keeps, which is `kition-asset:` and 64 digits and letters")))?;
-        let own = sha256_hex(&bytes);
-        if own != hash {
-            return Err(invalid(format!("the bytes are not those of {reference}: they are those of {}", asset_ref(&own))));
-        }
+        let hash = hash_of(reference, &bytes)?;
         let known = self.shelf.files.contains_key(hash);
         let model = self.session.model();
         let is_named = named_files(model).contains(hash);
@@ -637,7 +683,7 @@ impl MusicDocument {
         if let Some(file) = self.shelf.files.get_mut(hash).filter(|file| !is_named && (!known || file.waits.is_some())) {
             // One the song names stays when it cannot be played, so nobody fetches it again to the same end.
             match &answer {
-                Ok(duration) => file.waits = Some(Waits { duration: *duration, passed: false }),
+                Ok(duration) => file.waits = Some(Waits { duration: Some(*duration), passed: false }),
                 Err(_) => self.shelf.drop_file(hash),
             }
         }
@@ -647,6 +693,29 @@ impl MusicDocument {
             *self.listened.get_mut().unwrap_or_else(PoisonError::into_inner) = None;
         }
         answer
+    }
+
+    /// Takes the bytes of a file the host keeps for a command that is about to name it. No room is kept for it: the
+    /// command says whether there is any, and whether it is a sound, when its turn comes among the steps.
+    pub fn stage_asset(&mut self, reference: &str, bytes: Vec<u8>) -> Result<(), String> {
+        let hash = hash_of(reference, &bytes)?;
+        if named_files(self.model()).contains(hash) {
+            return self.give_asset(reference, bytes).map(drop);
+        }
+        self.shelf.put(hash, &Arc::new(bytes), false, false);
+        // One that is here already for a person's import, or that only the engine has, stays what it is.
+        if let Some(file) = self.shelf.files.get_mut(hash).filter(|file| !file.carried && file.waits.is_none_or(|waits| waits.duration.is_none())) {
+            file.waits = Some(Waits { duration: None, passed: false });
+        }
+        Ok(())
+    }
+
+    /// The command that a file was staged for does not run: lets go of it.
+    pub fn release_asset(&mut self, reference: &str) {
+        let Some(hash) = asset_hash_of(reference) else { return };
+        if self.shelf.files.get(hash).is_some_and(File::is_staged) {
+            self.shelf.drop_file(hash);
+        }
     }
 
     /// The sounds [`MusicDocument::play_plan`] names that are here: `[{key: [low, high], recording,
@@ -791,7 +860,7 @@ mod tests {
         give(&mut doc, 1).unwrap();
         // As if it sounded for all but a second of the other half hour.
         let hash = sha256_hex(&file(1));
-        doc.shelf.files.get_mut(&hash).unwrap().waits.as_mut().unwrap().duration = MAX_RECORDING - TICKS_PER_SECOND;
+        doc.shelf.files.get_mut(&hash).unwrap().waits.as_mut().unwrap().duration = Some(MAX_RECORDING - TICKS_PER_SECOND);
         let error = give(&mut doc, 2).unwrap_err();
         assert!(error.starts_with("invalid-params") && error.contains("59:59 long") && error.contains("an hour is the most"), "{error}");
         assert_eq!(held(&doc), (1, 1), "the one that is refused is not kept");
@@ -1054,7 +1123,7 @@ mod tests {
         // Files that wait to be added have all but a second of the hour.
         let waits = "f".repeat(64);
         doc.shelf.put(&waits, &Arc::new(vec![0; 10]), false, false);
-        doc.shelf.files.get_mut(&waits).unwrap().waits = Some(Waits { duration: MAX_RECORDED - TICKS_PER_SECOND, passed: false });
+        doc.shelf.files.get_mut(&waits).unwrap().waits = Some(Waits { duration: Some(MAX_RECORDED - TICKS_PER_SECOND), passed: false });
         let sound = Ok((MAX_RECORDED - TICKS_PER_SECOND, Arc::new(Sound::default())));
         doc.shelf.decoded.lock().unwrap().insert(waits.clone(), Decoded { rate: doc.model().sample_rate, sound });
         give(&mut doc, 1).unwrap();
@@ -1094,7 +1163,7 @@ mod tests {
             give(doc, level).unwrap();
             // As if it sounded that long.
             let file = doc.shelf.files.get_mut(&sha256_hex(&file(level))).unwrap();
-            file.waits.as_mut().unwrap().duration = minutes * 60 * TICKS_PER_SECOND;
+            file.waits.as_mut().unwrap().duration = Some(minutes * 60 * TICKS_PER_SECOND);
         };
         let rename = |doc: &mut MusicDocument| doc.execute("song.rename", json!({ "name": "Other" })).unwrap();
         let mut doc = new();
@@ -1112,6 +1181,99 @@ mod tests {
         rename(&mut doc);
         give(&mut doc, 4).unwrap();
         assert_eq!([1, 2, 3, 4].map(|level| has(&doc, level)), [false, true, true, true]);
+    }
+
+    /// Adds a recording of so many ticks to a song, whose file is not here.
+    fn add_away(doc: &mut MusicDocument, asset: &AssetRef, long: i64) {
+        let params = json!({ "name": "Away" });
+        doc.session.execute(&Origin::person("person:local"), |model, tx| add(&mut Edit { model, tx }, Params::new(&params)?, asset, long)).unwrap();
+    }
+
+    /// A song with recordings of so many minutes, whose files are not here.
+    fn long_song(minutes: &[i64]) -> MusicDocument {
+        let mut doc = new();
+        for (at, long) in minutes.iter().enumerate() {
+            add_away(&mut doc, &AssetRef::of_bytes(at.to_string().as_bytes(), "audio/wav"), long * 60 * TICKS_PER_SECOND);
+        }
+        doc
+    }
+
+    /// Hands files over for the next command, as a page does with an agent's: as if those with a length sounded for
+    /// so many minutes.
+    fn stage(doc: &mut MusicDocument, files: &[(&[u8], Option<i64>)]) {
+        for (bytes, minutes) in files {
+            doc.stage_asset(&reference(bytes), bytes.to_vec()).unwrap();
+            if let Some(minutes) = minutes {
+                let sound = Ok((minutes * 60 * TICKS_PER_SECOND, Arc::new(Sound::default())));
+                doc.shelf.decoded.lock().unwrap().insert(sha256_hex(bytes), Decoded { rate: doc.model().sample_rate, sound });
+            }
+        }
+    }
+
+    /// An agent's files take no room until their step names them, in the order of the steps: one that is deleted
+    /// before makes room.
+    #[test]
+    fn a_step_that_deletes_makes_room_for_the_next() {
+        let mut doc = long_song(&[25, 25]);
+        let first = doc.inspect().unwrap()["recordings"][0]["id"].clone();
+        let delete = json!({ "command": "edit.delete", "params": { "ids": [first] } });
+        stage(&mut doc, &[(&file(1), Some(15))]);
+        let error = doc.execute("edit.steps", json!({ "steps": [names(1), delete] })).unwrap_err();
+        assert!(error.contains("50:00 long") && error.contains("an hour is the most"), "{error}");
+        assert_eq!((held(&doc), doc.model().recordings.len()), ((0, 0), 2), "it is refused, and leaves nothing");
+        stage(&mut doc, &[(&file(1), Some(15))]);
+        doc.execute("edit.steps", json!({ "steps": [delete, names(1)] })).unwrap();
+        assert!(doc.model().recordings.len() == 2 && has(&doc, 1));
+        // So it is with the 1 GB there is for all files.
+        let mut doc = new();
+        add_away(&mut doc, &AssetRef { size: Some(MAX_FILES - 30_000), ..AssetRef::of_bytes(b"large", "audio/wav") }, TICKS_PER_SECOND);
+        let first = doc.inspect().unwrap()["recordings"][0]["id"].clone();
+        let delete = json!({ "command": "edit.delete", "params": { "ids": [first] } });
+        // There is room for one of them beside it.
+        stage(&mut doc, &[(&file(1), None), (&file(2), None)]);
+        let error = doc.execute("edit.steps", json!({ "steps": [names(1), names(2), delete] })).unwrap_err();
+        assert!(error.contains("1 GB together") && held(&doc) == (0, 0), "{error}");
+        stage(&mut doc, &[(&file(1), None), (&file(2), None)]);
+        doc.execute("edit.steps", json!({ "steps": [names(1), delete, names(2)] })).unwrap();
+        assert_eq!(doc.model().recordings.len(), 2);
+    }
+
+    /// A batch that fails, by a file that is no sound or because it never runs, leaves the next the room it found.
+    #[test]
+    fn a_batch_that_fails_takes_no_room_from_the_next() {
+        let broken: &[u8] = b"no sound at all";
+        let names_broken =
+            json!({ "command": "recording.add", "params": { "name": "Noise", "asset": { "asset": reference(broken), "mime": "audio/wav" } } });
+        for runs in [true, false] {
+            let mut doc = long_song(&[30]);
+            stage(&mut doc, &[(&file(1), Some(25)), (broken, None)]);
+            assert_eq!(held(&doc).0, 2);
+            if runs {
+                let error = doc.execute("edit.steps", json!({ "steps": [names(1), names_broken] })).unwrap_err();
+                assert!(error.contains("unsupported-format"), "{error}");
+            } else {
+                [reference(&file(1)), reference(broken)].iter().for_each(|file| doc.release_asset(file));
+            }
+            assert_eq!((held(&doc), doc.model().recordings.len()), ((0, 0), 1), "{runs}");
+            stage(&mut doc, &[(&file(2), Some(10))]);
+            doc.execute("recording.add", names(2)["params"].clone()).unwrap();
+            assert_eq!(doc.model().recordings.len(), 2);
+        }
+        // Only what waits for a command is let go of so: not what a person's import brought, and not what the song has.
+        let mut doc = new();
+        give(&mut doc, 1).unwrap();
+        doc.stage_asset(&reference(&file(1)), file(1)).unwrap();
+        doc.release_asset(&reference(&file(1)));
+        assert!(has(&doc, 1));
+        let id = add_whole(&mut doc, 2);
+        for deleted in [false, true] {
+            if deleted {
+                doc.execute("edit.delete", json!({ "ids": [id] })).unwrap();
+            }
+            doc.stage_asset(&reference(&file(2)), file(2)).unwrap();
+            doc.release_asset(&reference(&file(2)));
+            assert!(has(&doc, 2), "deleted: {deleted}");
+        }
     }
 
     /// Of two recordings that name one file and say different lengths, one is right, whichever is looked at
@@ -1165,6 +1327,26 @@ mod web {
         #[wasm_bindgen(js_name = missingAssets)]
         pub fn missing_assets(&self) -> String {
             self.0.missing_assets().to_string()
+        }
+
+        /// Reads the audio file of `recording.add`, whose parameters `params` are as JSON, after files of `beside`
+        /// bytes for the same command: its bytes, `{ref, mime, name}` as JSON, and how long that is in four bytes.
+        #[wasm_bindgen(js_name = readRecording)]
+        pub fn read_recording(&self, params: &str, beside: f64) -> Result<Vec<u8>, JsError> {
+            let params = serde_json::from_str(params).map_err(|why| error(why.to_string()))?;
+            self.0.read_recording(&params, beside as u64).map_err(error)
+        }
+
+        /// Hands the engine a file the host keeps, for a command that is about to name it.
+        #[wasm_bindgen(js_name = stageAsset)]
+        pub fn stage_asset(&mut self, reference: &str, bytes: Vec<u8>) -> Result<(), JsError> {
+            self.0.stage_asset(reference, bytes).map_err(error)
+        }
+
+        /// Lets go of a file that was staged for a command that does not run.
+        #[wasm_bindgen(js_name = releaseAsset)]
+        pub fn release_asset(&mut self, reference: &str) {
+            self.0.release_asset(reference);
         }
 
         /// Hands the engine a file the host keeps; answers how long it sounds, in ticks.

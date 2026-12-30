@@ -49,6 +49,9 @@ use kition_music_model::tracks::DB;
 use kition_music_sound::Listened;
 use serde_json::json;
 
+/// What `music.tail-cut` says, and an export that ends there.
+pub const TAIL_CUT: &str = "Something still sounds, or a sampler still plays its recording, 30 seconds after the end of the song, and is cut there. Shorten a release or a reverb, take feedback from a delay, or set the sampler's `oneShot` to 0, so that its recording ends with the note.";
+
 /// How close to a grid line a start is when it was meant to be on it, in beat units: `0.333` is 3
 /// units before a third of a quarter note.
 const HAIR: i64 = 5;
@@ -191,8 +194,7 @@ fn levels(model: &SongModel, heard: &Listened, out: &mut Vec<Diagnostic>) {
         _ => {}
     }
     if heard.is_cut {
-        let message = "Something still sounds, or a sampler still plays its recording, 30 seconds after the end of the song, and is cut there. Shorten a release or a reverb, take feedback from a delay, or set the sampler's `oneShot` to 0, so that its recording ends with the note.";
-        out.push(Diagnostic::new("music.tail-cut", Severity::Warning, message));
+        out.push(Diagnostic::new("music.tail-cut", Severity::Warning, TAIL_CUT));
     }
     for voices in heard.voices.iter().filter(|voices| voices.stolen > 0) {
         if let Some(track) = model.tracks.get(voices.strip) {
@@ -372,11 +374,11 @@ fn players(model: &SongModel) -> impl Iterator<Item = &Track> {
 }
 
 fn silence(model: &SongModel, out: &mut Vec<Diagnostic>) {
-    let heard = play::heard(model);
+    let (heard, heard_at_all) = (play::heard(model), play::heard_at_all(model));
     let timing = model.map.timing().ok();
     let plays = |track: &Track| plays(model, timing.as_ref(), track);
     let silent: Vec<&Track> = players(model).filter(|track| heard.get(&track.id) == Some(&true) && !plays(track)).collect();
-    if !players(model).any(|track| (heard.get(&track.id) == Some(&true) || play::sent(model, track)) && plays(track)) {
+    if !players(model).any(|track| heard_at_all.get(&track.id) == Some(&true) && plays(track)) {
         // A song nobody has written anything in yet is not wrong.
         if players(model).next().is_some() || !model.patterns().is_empty() {
             let message = "No note of the song is heard: put patterns with notes on tracks with clip.add, and see which tracks are muted or solo.";

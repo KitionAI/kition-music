@@ -216,6 +216,26 @@ fn solo_is_heard_alone_with_what_it_plays_into() {
     assert_eq!(heard(&bench), ["master", "room"]);
 }
 
+/// Whether a track is heard is told in a moment, however often it is sent to a submix that is solo.
+#[test]
+fn many_sends_are_followed_in_a_moment() {
+    let mut state = song();
+    write(&mut state, |tx| {
+        for at in 0..100_000 {
+            let send = id(&format!("send{at}"));
+            tx.create_with_id("Send", &send, kition_music_kdm::fields(json!({ "submix": "room", "level": -96 }))).unwrap();
+            tx.list_insert(&id("lead"), "sends", at, &send).unwrap();
+        }
+        tx.set(&id("room"), "solo", json!(true)).unwrap();
+    });
+    let bench = Bench::on(state);
+    let start = std::time::Instant::now();
+    let heard = play::heard_at_all(&bench.model);
+    let took = start.elapsed();
+    assert_eq!(heard.values().filter(|heard| **heard).count(), 4, "{heard:?}");
+    assert!(took.as_secs() < 2, "{took:?}");
+}
+
 /// A song exported and read back into an empty one plays the same notes at the same times.
 #[test]
 fn a_song_survives_a_midi_file() {
@@ -255,6 +275,113 @@ fn a_ramp_is_written_as_steps() {
     let micros: f64 = file.tempos.iter().zip(ends).map(|((at, micros), end)| (end - at) as f64 / QUARTER as f64 * f64::from(*micros)).sum();
     let ticks = bench.model.map.timing().unwrap().tick_at(kition_music_kdm::Beat::new(6 * BAR).unwrap()).unwrap().ticks();
     assert!((micros / 1e6 - ticks as f64 / SECOND as f64).abs() < 1e-3, "{micros}");
+}
+
+/// A file has at most as many notes as a song plays, all its tracks together.
+#[test]
+fn a_file_has_no_more_notes_than_a_song_plays() {
+    let mut bench = Bench::new();
+    let notes: Vec<Value> = (0..100).map(|at| json!({ "start": 0, "duration": 100, "pitch": at + 20 })).collect();
+    let pattern = bench.run("pattern.add", json!({ "name": "Wall", "duration": QUARTER, "notes": notes }))["id"].clone();
+    for track in ["track:lead", "track:bass"] {
+        bench.run("clip.add", json!({ "track": track, "pattern": pattern, "start": 6 * BAR, "duration": 6_000 * QUARTER }));
+    }
+    let refused = midi::export(&bench.model).unwrap_err().to_string();
+    assert!(refused.contains("more than 1000000 notes"), "{refused}");
+    bench.run("track.set", json!({ "id": "track:bass", "muted": true }));
+    assert_eq!(midi::export(&bench.model).unwrap().tracks[0].notes.len(), 600_000 + 9);
+}
+
+/// A file has the steps of a ramp, which are more than a song has tempos where it is long. It is a ramp again in the
+/// song that is made of it, which sounds the same and is changed as any other.
+#[test]
+fn a_long_ramp_comes_back_from_a_midi_file() {
+    let back = |tempos: &Value| {
+        let mut bench = Bench::new();
+        bench.run("song.setTempo", json!({ "tempos": tempos }));
+        let file = MidiSong::read(&midi::export(&bench.model).unwrap().write()).unwrap();
+        assert!(file.tempos.len() > 1_000, "{}", file.tempos.len());
+        let mut other = empty();
+        import(&mut other, &file, None).unwrap();
+        (bench, other)
+    };
+    let tempos = json!([{ "start": 0, "bpm": 60, "ramp": true }, { "start": 64 * BAR, "bpm": 180 }]);
+    let (_, mut other) = back(&tempos);
+    assert_eq!(other.state.get(&kition_music_kdm::root_id(), "map").unwrap()["tempos"], tempos);
+    other.run("song.setTempo", json!({ "tempos": [{ "start": 0, "bpm": 60, "ramp": true }, { "start": 64 * BAR, "bpm": 170 }] }));
+
+    // One after another, slower and faster, with tempos that hold before, between and after them, one that ends
+    // beside another tempo than it went to, and one that ends inside a step.
+    let (one, two) = back(&json!([
+        { "start": 0, "bpm": 100 },
+        { "start": BAR, "bpm": 90, "ramp": true },
+        { "start": 40 * BAR, "bpm": 170, "ramp": true },
+        { "start": 60 * BAR, "bpm": 80.5 },
+        { "start": 70 * BAR, "bpm": 80.5, "ramp": true },
+        { "start": 90 * BAR - 1, "bpm": 120 },
+        { "start": 90 * BAR, "bpm": 60 },
+        { "start": 95 * BAR, "bpm": 61, "ramp": true },
+        { "start": 130 * BAR + 1_000, "bpm": 240 },
+    ]));
+    assert!(two.model.map.tempos.len() < 20, "{:?}", two.model.map.tempos);
+    let [one, two] = [&one, &two].map(|bench| bench.model.map.timing().unwrap());
+    for step in 0..135 * 16 {
+        // In the middle of a step, for where the parts of one meet.
+        let at = kition_music_kdm::Beat::new(step * QUARTER / 4 + 300).unwrap();
+        let (was, is) = (one.milli_bpm_at(at), two.milli_bpm_at(at));
+        assert!(was.abs_diff(is) <= 10, "{step}: {was} {is}");
+        assert!((one.tick_at(at).unwrap().ticks() - two.tick_at(at).unwrap().ticks()).abs() < SECOND / 100, "{step}");
+    }
+}
+
+/// Steps are read as a ramp only where a ramp sounds as they do. Others stay, beside one that is read as such; where
+/// that leaves more than a song has, they are refused.
+#[test]
+fn steps_no_ramp_sounds_as_stay() {
+    let sixteenth = QUARTER / 4;
+    // Five on a line, the last of which holds: a ramp to it would not be in the middle of a step where they are.
+    let mut tempos: Vec<Value> = (0..5).map(|at| json!({ "start": at * sixteenth, "bpm": 60 + 30 * at })).collect();
+    tempos.push(json!({ "start": 8 * BAR, "bpm": 180, "ramp": true }));
+    tempos.push(json!({ "start": 80 * BAR, "bpm": 60 }));
+    let mut bench = Bench::new();
+    bench.run("song.setTempo", json!({ "tempos": tempos }));
+    let song = MidiSong::read(&midi::export(&bench.model).unwrap().write()).unwrap();
+    assert!(song.tempos.len() > 1_000, "{}", song.tempos.len());
+    let mut other = empty();
+    import(&mut other, &song, None).unwrap();
+    assert_eq!(other.state.get(&kition_music_kdm::root_id(), "map").unwrap()["tempos"], json!(tempos));
+
+    // A long line that ends beside another tempo than it goes to.
+    let mut song = file(&[(0, 100)]);
+    song.tempos = (0..1_100).map(|at| ((at * sixteenth) as u64, (60e6 / (60.0 + at as f64 / 10.0)).round() as u32)).collect();
+    song.tempos.push(((1_100 * sixteenth) as u64, 1_000_000));
+    let refused = import(&mut empty(), &song, None).unwrap_err();
+    assert!(refused.contains("more than 1000 tempos"), "{refused}");
+}
+
+/// One limit for what is brought in and for what is edited; a song that has more than that is still changed.
+#[test]
+fn a_song_has_at_most_so_many_tempos() {
+    let many = |count: i64| (0..count).map(|at| json!({ "start": at * QUARTER, "bpm": 100 + at * 7 % 13 })).collect::<Vec<_>>();
+    let mut song = file(&[(0, 100)]);
+    song.tempos = (0..1_001).map(|at| (at * QUARTER as u64, 400_000 + (at * 7 % 13) as u32 * 1_000)).collect();
+    let refused = import(&mut empty(), &song, None).unwrap_err();
+    assert!(refused.contains("more than 1000 tempos") && refused.contains("`tempos: false`"), "{refused}");
+    import(&mut empty(), &song, Some(false)).unwrap();
+
+    let mut bench = Bench::new();
+    bench.refuses("song.setTempo", json!({ "tempos": many(1_001) }), &["1001", "at most 1000 tempos"]);
+    let mut state = common::song();
+    write(&mut state, |tx| {
+        let map = json!({ "tempos": many(1_200), "meters": [{ "start": 0, "numerator": 4, "denominator": 4 }] });
+        tx.set(&kition_music_kdm::root_id(), "map", map).unwrap();
+    });
+    let mut bench = Bench::on(state);
+    bench.refuses("song.setTempo", json!({ "tempos": many(1_201) }), &["at most 1000 tempos"]);
+    for count in [1_200, 1_100, 1_000] {
+        bench.run("song.setTempo", json!({ "tempos": many(count) }));
+    }
+    bench.refuses("song.setTempo", json!({ "tempos": many(1_001) }), &["at most 1000 tempos"]);
 }
 
 #[test]

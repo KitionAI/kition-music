@@ -1,0 +1,18 @@
+format: 1
+id: regressions/issue-moved-out-of-its-pattern
+feature: music.notes
+intent: >-
+  Moving notes later takes none of them past the end of its pattern: the move is refused, all of it, and
+  says to make the pattern longer. A note was moved there and kept, and no longer heard.
+layer: gate
+dimension: function
+source:
+  kind: synthetic
+  from: "songs built with the kit's own commands"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-music-model, test: commands, filter: a_moved_note_stays_in_its_pattern }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-28"

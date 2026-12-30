@@ -3,19 +3,21 @@
 //! The score has nothing of the song's beats, bars, swing or repeated clips left in it: they are
 //! worked out here, so what plays the score is the same for a song and for any other timeline.
 
+use std::cell::Cell;
 use std::collections::BTreeMap;
 
 use kition_kit::kdm::ObjectId;
 use kition_kit::kdm::music_map::Timing;
 use kition_kit::kdm::tick::{MAX_TICKS, TICKS_PER_SECOND};
 use kition_kit::session::KitError;
-use kition_media_music::mixer::{Curve, Graph, Insert, Key as Point, Lane, MAX_MEMORY, SILENCE_DB, Send, Strip};
+use kition_media_audio_dsp::ParamSpec;
+use kition_media_music::mixer::{Curve, Graph, Insert, Key as Point, Lane, MAX_MEMORY, Mixer, SILENCE_DB, Send, Strip};
 use kition_media_music::{MAX_HELD, Part, PartNote, Score, Take};
 use kition_music_kdm::{Automation, BEATS_PER_QUARTER, Beat, Clip, Key, Recording, SongModel, Track, TrackKind};
 use serde_json::{Value, json};
 
 use crate::params::{Result, invalid};
-use crate::play::{MAX_PLAYED, continues, played};
+use crate::play::{check_all_played, continues, heard_at_all, played};
 use crate::sounds::{Family, Sound, find};
 use crate::timeline::{clock, tempo_steps, value_at};
 
@@ -42,10 +44,148 @@ pub(crate) fn routes(model: &SongModel) -> Graph {
     let strips = model.tracks.iter().map(|track| Strip {
         solo: track.solo,
         output: places.of(track.output.as_ref()),
-        sends: track.sends.iter().filter_map(|send| places.of(send.submix.as_ref())).map(|to| Send { to, ..Send::default() }).collect(),
+        sends: track
+            .sends
+            .iter()
+            .filter_map(|send| Some(Send { to: places.of(send.submix.as_ref())?, pre_fader: send.pre_fader, ..Send::default() }))
+            .collect(),
         ..Strip::default()
     });
     Graph { strips: strips.collect(), master: places.of(model.master().map(|master| &master.id)).unwrap_or_default() }
+}
+
+/// Which of the strips can be got to from those of `from`, where `next` says of each what comes after it.
+pub(crate) fn reached(from: Vec<usize>, next: &[Vec<usize>]) -> Vec<bool> {
+    let (mut reached, mut waiting) = (vec![false; next.len()], from);
+    while let Some(at) = waiting.pop() {
+        if let Some(is_new) = reached.get_mut(at).filter(|reached| !**reached) {
+            *is_new = true;
+            waiting.extend(next.get(at).into_iter().flatten());
+        }
+    }
+    reached
+}
+
+/// The ways out of each track that are open, by the strip each goes to and whether it is taken before the
+/// fader, and which strip is the master. They are those the mix opens, which says of a strip whether its output is
+/// open (`Graph::heard`) and nothing of its sends: when some are solo, all ways out of those and of what they feed,
+/// and of the others those that lead to one that is solo.
+pub(crate) fn open_ways(model: &SongModel) -> (Vec<Vec<(usize, bool)>>, usize) {
+    let Graph { strips, master } = routes(model);
+    let ways = strips.iter().enumerate().map(|(at, strip)| {
+        let output = (at != master).then(|| (strip.output.unwrap_or(master), false));
+        output.into_iter().chain(strip.sends.iter().map(|send| (send.to, send.pre_fader))).collect()
+    });
+    let mut ways: Vec<Vec<(usize, bool)>> = ways.collect();
+    let solo: Vec<usize> = strips.iter().enumerate().filter(|(at, strip)| strip.solo && *at != master).map(|(at, _)| at).collect();
+    if solo.is_empty() {
+        return (ways, master);
+    }
+    let feeds: Vec<Vec<usize>> = ways.iter().map(|ways| ways.iter().map(|(to, _)| *to).collect()).collect();
+    let mut fed_by = vec![Vec::new(); feeds.len()];
+    for (from, feeds) in feeds.iter().enumerate() {
+        for to in feeds {
+            fed_by.get_mut(*to).into_iter().for_each(|fed_by| fed_by.push(from));
+        }
+    }
+    let (fed, feeding) = (reached(solo.clone(), &feeds), reached(solo, &fed_by));
+    for (ways, _) in ways.iter_mut().zip(fed).filter(|(_, is_fed)| !is_fed) {
+        ways.retain(|(to, _)| feeding.get(*to) == Some(&true));
+    }
+    (ways, master)
+}
+
+/// What is still to come of a song after its end that a silence there does not tell, in samples.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Tail {
+    /// Up to where a sampler is at a recording it plays to its end, heard just then or not; 0 for none.
+    pub rings: u64,
+    /// The longest silence the delays leave between a sound and what is still to come of it.
+    pub echo: u64,
+}
+
+/// A parameter of an instrument over a song.
+struct Course {
+    lane: Lane,
+    spec: &'static ParamSpec,
+    /// No less than the least and no more than the most it is on the way to each key and from there on.
+    later: Vec<(f32, f32)>,
+}
+
+impl Course {
+    fn of(part: &Part, sound: &Sound, id: &str) -> Option<Course> {
+        let spec = sound.param(id)?;
+        let lane = part.params.iter().find(|(own, _)| own == id).map_or_else(|| Lane::fixed(spec.default), |(_, lane)| lane.clone());
+        let mut before: Option<&Point> = None;
+        let ways = lane.keys.iter().map(|key| {
+            let from = before.replace(key);
+            // A curve may go beyond the keys it is between, up to its handles.
+            let handles = match from.map(|from| (from.value, from.curve)) {
+                Some((from, Curve::Bezier([_, first, _, second]))) => [first, second].map(|part| from + (key.value - from) * part),
+                _ => [key.value; 2],
+            };
+            let [least, most] = [f32::min, f32::max].map(|which| spec.sanitize(handles.into_iter().fold(key.value, which)));
+            (least, most)
+        });
+        let mut later: Vec<(f32, f32)> = ways.collect();
+        let (mut least, mut most) = (f32::INFINITY, f32::NEG_INFINITY);
+        for way in later.iter_mut().rev() {
+            (least, most) = (least.min(way.0), most.max(way.1));
+            *way = (least, most);
+        }
+        Some(Course { lane, spec, later })
+    }
+
+    /// What it is at `sample`, as it is played: within its limits.
+    fn at(&self, sample: u64) -> f32 {
+        self.spec.sanitize(self.lane.at(sample))
+    }
+
+    /// The least and the most it is from `sample` on.
+    fn after(&self, sample: u64) -> (f32, f32) {
+        let now = self.at(sample);
+        let next = self.lane.keys.partition_point(|key| key.at <= sample);
+        self.later.get(next).map_or((now, now), |(least, most)| (least.min(now), most.max(now)))
+    }
+}
+
+/// What a player waits for when the song is over, as an export does. `score` is that of the song. `rings` is no less
+/// than what the samplers play, and may be more: a note counts as slow as a `root` or `tune` that moves gets after it
+/// started, and to its end though it is cut off for want of voices or faded out before.
+#[must_use]
+pub fn tail(model: &SongModel, score: &Score) -> Tail {
+    let heard = heard_at_all(model);
+    let mut rings = 0;
+    for part in &score.parts {
+        let track = model.tracks.get(part.strip).filter(|track| heard.get(&track.id) == Some(&true));
+        let Some(instrument) = track.and_then(|track| track.instrument.as_ref()) else { continue };
+        let Some(recording) = instrument.recording.as_ref().and_then(|id| model.recording(id)) else { continue };
+        let Some(sound) = find(Family::Instrument, &instrument.kind) else { continue };
+        let courses = ["root", "tune", "start", "oneShot"].map(|id| Course::of(part, &sound, id));
+        let [Some(root), Some(tune), Some(start), Some(one_shot)] = courses else { continue };
+        let rate = f64::from(score.sample_rate);
+        let frames = recording.duration.ticks() as f64 / TICKS_PER_SECOND as f64 * rate;
+        for note in &part.notes {
+            // As a note is played: these two stay as they are when it starts, and its pitch goes along with the others.
+            let left = frames - (f64::from(start.at(note.start)) * 0.001 * rate).round();
+            if one_shot.at(note.start) < 0.5 || left <= 0.0 {
+                continue;
+            }
+            let slowest = f64::from(note.pitch - root.after(note.start).1 + tune.after(note.start).0);
+            rings = rings.max(note.start + (left * (-slowest / 12.0).exp2()).ceil() as u64);
+        }
+    }
+    // Only what leaves such a silence is made, not all the effects of the song.
+    let mut mix = score.mix.clone();
+    for strip in &mut mix.strips {
+        strip.inserts.retain(|insert| insert.enabled && insert.effect == "delay");
+    }
+    let sources = mix.strips.iter().map(|_| None).collect();
+    let echo = Mixer::new(&mix, sources, score.sample_rate as f32).map_or(0, |mut mixer| {
+        mixer.seek(score.length);
+        mixer.echo()
+    });
+    Tail { rings, echo }
 }
 
 /// The refusal of a song whose effects take more memory than there is for a mix.
@@ -75,7 +215,8 @@ fn holds_too_many(notes: &[PartNote]) -> bool {
 /// left out, as is a track that plays into one that is not there; `music_check` tells of them. A song
 /// that takes more than what plays it has room for is refused here, in words for the person.
 pub fn score(model: &SongModel, sample_rate: u32) -> Result<Score> {
-    let time = Time { timing: model.map.timing().map_err(invalid)?, steps: tempo_steps(&model.map), rate: i128::from(sample_rate) };
+    let time =
+        Time { timing: model.map.timing().map_err(invalid)?, steps: tempo_steps(&model.map), rate: i128::from(sample_rate), points: Cell::new(0) };
     if time.timing.tick_at(model.end()).is_err() {
         return Err(invalid("the song lasts longer than 9.8 hours, the most there is a time for"));
     }
@@ -104,9 +245,7 @@ pub fn score(model: &SongModel, sample_rate: u32) -> Result<Score> {
         };
         let notes = notes(model, &time, track)?;
         count += notes.len();
-        if count > MAX_PLAYED {
-            return Err(invalid(format!("the song would play more than {MAX_PLAYED} notes: clips repeat very short patterns")));
-        }
+        check_all_played(count)?;
         if holds_too_many(&notes) {
             return Err(invalid(format!(
                 "the track {:?} holds more than {MAX_HELD} notes at once: shorten them, or give some of them to another track",
@@ -126,6 +265,11 @@ pub fn score(model: &SongModel, sample_rate: u32) -> Result<Score> {
                 instrument.recording.as_ref().and_then(|id| model.recording(id)).map(|recording| sound_key(recording, sample_rate))
             },
         });
+    }
+    if time.points.get() > MAX_POINTS {
+        return Err(invalid(format!(
+            "the automations of the song take more than {MAX_POINTS} points to play, one for each step of a tempo ramp they go across: shorten the ramps, or take some automations out"
+        )));
     }
     if mix.memory(sample_rate as f32) > MAX_MEMORY {
         return Err(too_many_effects());
@@ -355,9 +499,24 @@ struct Time {
     /// Where the tempo changes, a ramp step by step.
     steps: Vec<(i64, u32)>,
     rate: i128,
+    /// How many points the lanes made so far have.
+    points: Cell<usize>,
 }
 
+/// The most points of all the lanes of a song. One that is over it is refused, and none are made beyond it: every
+/// automation across a long tempo ramp has a point for each of its steps.
+const MAX_POINTS: usize = 2_000_000;
+
+/// A curve that a tempo change cuts has a point this often, and one where the tempo changes between two of them.
+const SIXTEENTH: i64 = BEATS_PER_QUARTER / 4;
+
 impl Time {
+    /// Counts so many points more; whether there is room for them.
+    fn has_room(&self, more: usize) -> bool {
+        self.points.set(self.points.get().saturating_add(more));
+        self.points.get() <= MAX_POINTS
+    }
+
     /// The sample nearest to when a beat sounds. A key may lie after all there is a time for, though the
     /// song may not: it is at the last there is, not at the start.
     fn sample(&self, beat: i64) -> u64 {
@@ -391,8 +550,11 @@ impl Time {
     }
 
     /// An automation over samples. A line over beats bends where the tempo changes, so it gets a point
-    /// at each change; a curve that a change cuts is drawn by a point every 16th note.
+    /// at each change; a curve that a change cuts is drawn by one every 16th note as well. Where the two meet is one.
     fn lane(&self, value: f64, keys: &[Key]) -> Lane {
+        if !self.has_room(keys.len()) {
+            return Lane::fixed(value as f32);
+        }
         let mut points = Vec::with_capacity(keys.len());
         for (at, key) in keys.iter().enumerate() {
             let start = key.time.units();
@@ -414,12 +576,14 @@ impl Time {
                 put(start, key.value, bezier.map_or(Curve::Line, Curve::Bezier));
                 continue;
             }
-            let mut beats: Vec<i64> = changes.iter().map(|(step, _)| *step).collect();
-            if bezier.is_some() {
-                beats.extend((start..end).step_by((BEATS_PER_QUARTER / 4) as usize).skip(1));
-                beats.sort_unstable();
-                beats.dedup();
+            let is_drawn = |beat: i64| bezier.is_some() && (beat - start) % SIXTEENTH == 0;
+            let drawn = || bezier.iter().flat_map(|_| (start..end).step_by(SIXTEENTH as usize).skip(1));
+            let others = || changes.iter().map(|(step, _)| *step).filter(|step| !is_drawn(*step));
+            if !self.has_room(drawn().count() + others().count()) {
+                return Lane::fixed(value as f32);
             }
+            let mut beats: Vec<i64> = drawn().chain(others()).collect();
+            beats.sort_unstable();
             put(start, key.value, Curve::Line);
             beats.into_iter().for_each(|beat| put(beat, value_at(keys, beat), Curve::Line));
         }

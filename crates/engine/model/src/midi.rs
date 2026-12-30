@@ -13,9 +13,9 @@ use crate::clips::check_count;
 use crate::counts::Counts;
 use crate::notes::{MAX_NOTES_IN_PATTERN, MAX_PATTERNS, check_total};
 use crate::params::{Result, invalid, typed};
-use crate::play::{heard, played};
-use crate::song::{bar_line_before, check_sections};
-use crate::timeline::{meter_at, tempo_steps};
+use crate::play::{check_all_played, heard, played};
+use crate::song::{MAX_MAP, bar_line_before, check_sections};
+use crate::timeline::{RAMP_STEP, meter_at, tempo_steps};
 use crate::tracks::{DB, MAX_TRACKS};
 
 /// An instrument; the program it asks for in a file; and those a file asks it for, as nothing here sounds
@@ -128,10 +128,15 @@ const MINORS: [&str; 15] = ["aFlat", "eFlat", "bFlat", "f", "c", "g", "d", "a", 
 pub fn export(model: &SongModel) -> Result<MidiSong> {
     let on = heard(model);
     let mut tracks = Vec::new();
+    let mut count = 0;
     for track in model.tracks.iter().filter(|track| track.kind == TrackKind::Instrument && on.get(&track.id) == Some(&true)) {
         let kind = track.instrument.as_ref().map_or("", |instrument| instrument.kind.as_str());
         let drums = KITS.iter().any(|(of, ..)| *of == kind);
-        let notes = played(model, track)?
+        let notes = played(model, track)?;
+        // As many as can be heard, all the tracks together.
+        count += notes.len();
+        check_all_played(count)?;
+        let notes = notes
             .into_iter()
             .map(|note| MidiNote {
                 start: note.start as u64,
@@ -230,6 +235,91 @@ pub fn import(edit: &mut Edit<'_, '_>, file: &MidiSong, map: Option<bool>) -> Re
     Ok(json!({ "tracks": tracks, "sections": sections }))
 }
 
+/// How far the tempo of a step may lie beside the line of a ramp, in thousandths of a beat a minute: a file has it
+/// in whole microseconds a quarter note, and the song in whole thousandths.
+fn allowance(milli_bpm: f64) -> f64 {
+    1.5 + milli_bpm * milli_bpm / 60e9
+}
+
+/// How many tempos, the first and those after it, are the steps of one ramp, and how much each step is faster.
+fn on_a_line(steps: &[Tempo]) -> (usize, f64) {
+    let Some(first) = steps.first() else { return (0, 0.0) };
+    let (mut count, mut slope) = (0, 0.0);
+    // The slopes with which all steps so far are near enough to the line.
+    let (mut least, mut most) = (f64::NEG_INFINITY, f64::INFINITY);
+    for (step, next) in steps.iter().zip(steps.iter().skip(1)) {
+        let [from, to] = [step, next].map(|tempo| tempo.start.units() - first.start.units());
+        let value = f64::from(step.milli_bpm);
+        let (tempo, far) = (value - f64::from(first.milli_bpm), allowance(value));
+        // One that holds for more than a step is that of the steps after it too, as one that sounds as the one before
+        // is not in the file. Each has the tempo of its middle, and the last of a ramp may be a short one.
+        for step in [from, (to - 1) / RAMP_STEP * RAMP_STEP] {
+            let nth = (step + (step + RAMP_STEP).min(to) - RAMP_STEP) as f64 / (2 * RAMP_STEP) as f64;
+            if nth > 0.0 {
+                (least, most) = (least.max((tempo - far) / nth), most.min((tempo + far) / nth));
+            }
+        }
+        if least > most {
+            break;
+        }
+        (count, slope) = (count + 1, f64::midpoint(least, most));
+        if to % RAMP_STEP != 0 {
+            break;
+        }
+    }
+    (count, slope)
+}
+
+/// Whether a ramp from `ramp` to the tempo `next` sounds as `steps` do up to there, within what is lost by rounding:
+/// that of the steps in the file, and that of its two ends.
+fn sounds_as(ramp: Tempo, next: Tempo, steps: &[Tempo]) -> bool {
+    let from = ramp.start.units();
+    let Ok(end) = Beat::new(next.start.units() - from) else { return false };
+    let tempos = vec![Tempo { start: Beat::ZERO, ..ramp }, Tempo { start: end, ramp: false, ..next }];
+    let mut own = steps.iter().peekable();
+    let mut now = ramp;
+    let played = tempo_steps(&MusicMap { tempos, ..MusicMap::default() });
+    let mut before_end = played.into_iter().filter(|(at, _)| *at < end.units()).peekable();
+    before_end.peek().is_some()
+        && before_end.all(|(at, milli_bpm)| {
+            while let Some(step) = own.next_if(|step| step.start.units() - from <= at) {
+                now = *step;
+            }
+            f64::from(milli_bpm.abs_diff(now.milli_bpm)) <= allowance(f64::from(now.milli_bpm)) + 0.5
+        })
+}
+
+/// The tempos of a file with its ramps as such. A file has none, only the steps they sound in, which are more
+/// than a song has tempos where a ramp goes on for long. Steps that no ramp sounds as stay what they are.
+fn with_ramps(steps: &[Tempo]) -> Vec<Tempo> {
+    /// Fewer steps than these are none.
+    const LEAST: usize = 4;
+    let mut parts = Vec::new();
+    let mut rest = steps;
+    while !rest.is_empty() {
+        let (count, slope) = on_a_line(rest);
+        let (own, after) = rest.split_at(if count < LEAST { 1 } else { count });
+        parts.push((own, slope));
+        rest = after;
+    }
+    // From the last to the first, as a ramp goes to the tempo that follows it.
+    let mut out: Vec<Tempo> = Vec::new();
+    for (own, slope) in parts.into_iter().rev() {
+        let ramp = own.first().map(|first| Tempo { milli_bpm: (f64::from(first.milli_bpm) - slope / 2.0).round() as u32, ramp: true, ..*first });
+        // The last of them may be what the ramp has come to, which is hardly beside the line of a slow one.
+        let goes = |count: usize| {
+            let (steps, held) = own.split_at(count);
+            let next = held.first().or(out.last());
+            count >= LEAST && ramp.zip(next).is_some_and(|(ramp, next)| sounds_as(ramp, *next, steps))
+        };
+        let count = [own.len(), own.len() - 1].into_iter().find(|count| goes(*count)).unwrap_or(0);
+        out.extend(own.iter().skip(count).rev());
+        out.extend(ramp.filter(|_| count > 0));
+    }
+    out.reverse();
+    out
+}
+
 fn read_map(file: &MidiSong) -> Result<MusicMap> {
     let beat = |at: u64| i64::try_from(at).ok().and_then(|at| Beat::new(at).ok());
     let mut map = MusicMap { tempos: Vec::new(), meters: Vec::new(), sections: Vec::new() };
@@ -243,8 +333,18 @@ fn read_map(file: &MidiSong) -> Result<MusicMap> {
             map.meters.push(Meter { start, numerator, denominator });
         }
     }
-    map.check()
-        .map_err(|why| invalid(format!("the file's tempos and time signatures cannot be a song's ({why}); leave them out with `tempos: false`")))?;
+    let refused =
+        |why: String| invalid(format!("the file's tempos and time signatures cannot be a song's ({why}); leave them out with `tempos: false`"));
+    map.check().map_err(refused)?;
+    if map.tempos.len() > MAX_MAP {
+        map.tempos = with_ramps(&map.tempos);
+        map.check().map_err(refused)?;
+    }
+    for (what, count) in [("tempos", map.tempos.len()), ("meters", map.meters.len())] {
+        if count > MAX_MAP {
+            return Err(refused(format!("it has more than {MAX_MAP} {what}, the most there can be")));
+        }
+    }
     Ok(map)
 }
 

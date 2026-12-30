@@ -185,18 +185,34 @@ await withEditor(async ({ page, kit, open, at, until, says, step, agent, inspect
 
   // The song is opened anew from its file: what was entered was for the one before.
   const saved = () => until(() => page.evaluate(() => window.devHost.changes.at(-1)?.dirty === false), true)
+  /** Another program writes the file, and the editor opens it again. */
+  const changedElsewhere = async () => {
+    await page.evaluate(() => {
+      const { files } = window.devHost
+      const { bytes, version } = files.get('Sample.kmusic')
+      files.set('Sample.kmusic', { bytes, version: version + 1 })
+    })
+    await page.waitForTimeout(2500)
+  }
   await saved()
   await press(0)
   await says('at the start', shown, 100)
   await box.fill('140')
-  await page.evaluate(() => {
-    const { files } = window.devHost
-    const { bytes, version } = files.get('Sample.kmusic')
-    files.set('Sample.kmusic', { bytes, version: version + 1 })
-  })
-  await page.waitForTimeout(2500)
+  await changedElsewhere()
   await page.keyboard.press('Enter')
   await says('a tempo entered for a song that was closed', async () => [await tempos(), await told()], [[[0, 100], [32, 100]], true])
+  // Nor does what was played go on in the next.
+  const loops = () => kit.getByTestId('music-loop').getAttribute('aria-pressed')
+  await saved()
+  await press(0)
+  await page.keyboard.press('l')
+  await says('the song repeats', loops, 'true')
+  await page.keyboard.press('Space')
+  await says('and plays', async () => (await place.innerText()) !== '1.1', true)
+  await changedElsewhere()
+  await says('the song opened in its place is at its start and does not repeat', async () => [await place.innerText(), await loops()], ['1.1', 'false'])
+  await page.waitForTimeout(500)
+  await says('and does not play by itself', () => place.innerText(), '1.1')
   await sets([0, 80], [16, 110], [48, 60])
 
   // Further out than there is room for the words, the marks are there still.

@@ -1,6 +1,7 @@
 /** The sounds of the song: what is drawn of them, and how files become sounds. */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { toast, type HostConnection, type KitEngine, type Strings } from '@kition/base/editor'
+import type { Player } from '../player/player'
 import { TICKS_PER_SECOND, type Recording, type Song } from '../song/model'
 import { LARGEST, SOUND_FILES, SoundAssets, isSoundFile } from './assets'
 
@@ -35,28 +36,34 @@ const PATIENCE = 300
 /** The most files that come in together: each is three commands of the 1000 that are one step to undo. */
 const AT_ONCE = 333
 /** The engine's reason without the kind of its error. */
-const reasonOf = (error: unknown) => (error instanceof Error ? error.message : String(error)).replace(/^[a-z-]+: /, '')
+export const reasonOf = (error: unknown) => (error instanceof Error ? error.message : String(error)).replace(/^[a-z-]+: /, '')
 
-export function useRecordings(host: HostConnection, doc: KitEngine | null, change: number, song: Song | null, t: Strings): Recordings {
+export function useRecordings(host: HostConnection, doc: KitEngine | null, change: number, song: Song | null, player: Player, t: Strings): Recordings {
   const assets = useMemo(() => (doc ? new SoundAssets(host, doc) : null), [doc, host])
   const named = song?.recordings.map(({ asset }) => asset).join(' ') ?? ''
   const [got, setGot] = useState(0)
   const [refused, setRefused] = useState(NONE_REFUSED)
   const [peaks, setPeaks] = useState(NONE)
   useEffect(() => {
+    if (!assets) return
     let current = true
-    void assets?.sync(named.split(' ')).then(
-      (some) => {
-        if (!current) return
-        if (some) setGot((count) => count + 1)
-        setRefused(assets.refused)
-      },
-      () => undefined,
-    )
+    const { lacked, all } = assets.sync(named.split(' '))
+    const tell = () => current && setRefused(assets.refused)
+    const looked = lacked.then((some) => {
+      // Also after another change: that one may have found nothing missing any more.
+      if (some) {
+        player.came()
+        setGot((count) => count + 1)
+      }
+      tell()
+    })
+    const letGo = player.expect(looked)
+    void all.then(tell, () => undefined)
     return () => {
       current = false
+      letGo()
     }
-  }, [assets, change, named])
+  }, [assets, change, named, player])
 
   // Asked for once for each file, length and sample rate: of two sounds of one file, one can say a wrong length.
   const read = useRef(new Map<string, Float32Array>())

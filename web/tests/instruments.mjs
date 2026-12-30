@@ -1,7 +1,8 @@
 // The instruments that play recordings of a real one: node tests/instruments.mjs [chromium|webkit].
 // The page fetches the recordings of those the song plays, and only those, and each is heard: from the
 // song and from a key. While they cannot be fetched the person is told once, the rest of the song plays, and
-// they are asked for again. A WAV file waits for them.
+// they are asked for again. What is played while they are on their way begins with its first note once they
+// are there, and a WAV file waits for them.
 import { withEditor, QUARTER } from './editor.mjs'
 
 await withEditor(
@@ -70,15 +71,41 @@ await withEditor(
     await press('k')
     step('nothing failed', (await kit.locator('.music-failure').count()) === 0)
 
+    /** From now on recordings are on their way until the answer is called. */
+    const holdBack = async () => {
+      let come = () => undefined
+      const onTheWay = new Promise((resolve) => (come = resolve))
+      await page.unroute('**/instruments/*')
+      await page.route('**/instruments/*', async (route) => {
+        await onTheWay
+        await route.continue()
+      })
+      return come
+    }
+
+    // Play is pressed while the recordings are on their way: a piece whose only note is its first is heard.
+    const early = await open()
+    const arrive = await holdBack()
+    await agent([
+      { command: 'track.add', params: { name: 'One note', instrument: { kind: 'piano' } }, as: 'track' },
+      { command: 'pattern.add', params: { name: 'One', duration: 32 * QUARTER, notes: [{ start: 0, duration: QUARTER, pitch: 60, velocity: 0.8 }] }, as: 'pattern' },
+      { command: 'clip.add', params: { track: '$track', pattern: '$pattern', start: 0 } },
+      { command: 'track.set', params: { id: '$track', solo: true } },
+    ])
+    const note = await meter('One note', early)
+    const place = () => early.getByTestId('music-place-seconds').innerText()
+    const start = await place()
+    await early.getByTestId('music-play').click()
+    await page.waitForTimeout(800)
+    const waits = [await note.most(), await place()]
+    step('playing waits for the recordings', waits[0] < 0.01 && waits[1] === start, waits.join())
+    arrive()
+    step('and begins with the first note', await until(async () => (await note.most()) > 0.1, true), await place())
+    await early.getByTestId('music-play').click()
+
     // A file is asked for while the recordings are on their way: it has them.
     const slow = await open()
-    let come = () => undefined
-    const onTheWay = new Promise((resolve) => (come = resolve))
-    await page.unroute('**/instruments/*')
-    await page.route('**/instruments/*', async (route) => {
-      await onTheWay
-      await route.continue()
-    })
+    const come = await holdBack()
     await agent([
       { command: 'track.add', params: { name: 'Zither', instrument: { kind: 'zither' } } },
     ])

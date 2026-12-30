@@ -16,7 +16,7 @@
 //! | V7 | an output or a send that goes to a track that is no submix | the output goes to the master, the send is deleted |
 //! | V8 | tracks that play into each other in a circle | the output of the track whose id sorts first goes to the master; without an output in the circle, its send is deleted |
 //! | V9 | tempos and meters that cannot be played | sort them, keep the ones that can |
-//! | V10 | a section off the bar lines | move its start and its end to the nearest ones, one bar at least |
+//! | V10 | a section off the bar lines; one that is not made of phrases of whole bars | move its start and its end to the nearest ones, one bar at least; give it the nearest phrase it is made of, or none |
 //! | V11 | sections or clips of one track that overlap | the earlier one ends where the later starts; of two that start together, the one whose id sorts later is deleted |
 //! | V12 | a number out of its range | the nearest in range |
 //! | V13 | two automations of one object for one parameter, or keys out of order | keep the one whose id sorts first; sort the keys |
@@ -340,15 +340,17 @@ impl Repair<'_, '_> {
             if to - from != duration {
                 self.set(&id, "duration", json!(to - from))?;
             }
-            let phrase = self.get(&id, "phrase");
-            let bar = map.meter_at_units(from).bar();
-            if let Some(length) = phrase.as_i64()
-                && (length <= 0 || length % bar != 0)
-            {
-                self.set(&id, "phrase", json!((((length + bar / 2) / bar).max(1)) * bar))?;
+        }
+        self.apart(&root_id(), "sections")?;
+        // Now that they are as long as they stay.
+        for id in self.tx.list_items(&root_id(), "sections")? {
+            let Some(length) = self.get(&id, "phrase").as_i64() else { continue };
+            let (start, duration) = (beat(&self.get(&id, "start")), beat(&self.get(&id, "duration")));
+            if !are_phrases(map, start, duration, length) {
+                self.set(&id, "phrase", json!(phrase_near(map, start, duration, length)))?;
             }
         }
-        self.apart(&root_id(), "sections")
+        Ok(())
     }
 
     /// V11: what a list holds, one after another in time.
@@ -493,6 +495,35 @@ pub fn find_circle(into: &BTreeMap<ObjectId, Vec<ObjectId>>) -> Option<Vec<Objec
         }
     }
     None
+}
+
+/// Whether a section is made of whole phrases: each of them ends on a bar line of `map`, whatever bars it has.
+pub fn are_phrases(map: &MusicMap, start: i64, duration: i64, phrase: i64) -> bool {
+    if phrase <= 0 || duration <= 0 || duration % phrase != 0 {
+        return false;
+    }
+    let mut meters = map.meters.iter().peekable();
+    let mut meter = map.meter_at_units(start);
+    (1..=duration / phrase).all(|nth| {
+        let end = start + nth * phrase;
+        while let Some(next) = meters.next_if(|next| next.start.units() <= end) {
+            meter = *next;
+        }
+        (end - meter.start.units()) % meter.bar() == 0
+    })
+}
+
+/// The phrase nearest to `length` that a section is made of; of two as near, the shorter. `None` when it does not end
+/// on a bar line itself.
+fn phrase_near(map: &MusicMap, start: i64, duration: i64, length: i64) -> Option<i64> {
+    let changes = map.meters.iter().skip(1).map(|next| next.start.units()).chain([i64::MAX]);
+    let lines = map.meters.iter().zip(changes).flat_map(|(meter, change)| {
+        let (from, bar) = (meter.start.units(), meter.bar());
+        let first = from + (start - from).max(0) / bar * bar;
+        (first..change.min(start + duration + 1)).step_by(usize::try_from(bar).unwrap_or(1))
+    });
+    let phrases = lines.map(|line| line - start).filter(|phrase| are_phrases(map, start, duration, *phrase));
+    phrases.min_by_key(|phrase| (phrase.abs_diff(length), *phrase))
 }
 
 /// The bar line nearest to `at`; from the middle of a bar, the next one.

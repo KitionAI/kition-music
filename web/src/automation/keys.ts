@@ -1,6 +1,6 @@
 /** What gestures make of an automation's keys. The keys stay in the order of their times, so a key keeps its index while it moves. */
 import type { Key } from '../song/model'
-import type { SongTime } from '../song/time'
+import { FURTHEST, type SongTime } from '../song/time'
 import type { Target } from './targets'
 
 type Keys = readonly Key[]
@@ -43,6 +43,17 @@ export function moved(keys: Keys, chosen: ReadonlySet<number>, by: number, up: n
   return orSame(keys, next)
 }
 
+/** The place in the bar with this number that `at` is at in its own bar; `null` when there is no such bar. */
+export function inBar(time: SongTime, at: number, bar: number): number | null {
+  const start = time.startOf(bar)
+  return time.position(start).bar === bar ? start + at - time.barStart(at) : null
+}
+
+/** Moves the chosen keys so that the one at `from` comes to `to`; `null` when that is no place in a song. */
+export function placed(keys: Keys, chosen: ReadonlySet<number>, from: number, to: number | null, target: Target): Keys | null {
+  return to === null || Math.round(to) > FURTHEST ? null : moved(keys, chosen, Math.round(to) - from, 0, target)
+}
+
 /** `keys` itself when `next` says the same, so that nothing is asked of the engine. */
 const orSame = (keys: Keys, next: Keys): Keys => (next.every((key, index) => key.time === keys[index]!.time && key.value === keys[index]!.value && key.easing === keys[index]!.easing) ? keys : next)
 
@@ -56,11 +67,3 @@ export const changed = (keys: Keys, chosen: ReadonlySet<number>, change: (key: K
     keys,
     keys.map((key, index) => (chosen.has(index) ? change(key) : key)),
   )
-
-/** Where bar `bar` starts, counted from the bar `from` is in. */
-export function barStart(time: SongTime, from: number, bar: number): number {
-  let at = time.barStart(from)
-  for (let left = bar - time.position(from).bar; left > 0; left -= 1) at += time.barAt(at)
-  for (let left = time.position(from).bar - bar; left > 0 && at > 0; left -= 1) at = time.barStart(at - 1)
-  return at
-}

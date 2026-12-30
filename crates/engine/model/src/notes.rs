@@ -144,17 +144,26 @@ pub fn set(edit: &mut Edit<'_, '_>, given: Params<'_>) -> Result<Value> {
     Ok(json!({}))
 }
 
-/// `note.move {ids, startBy?, pitchBy?}`: all by the same distance, or none.
+/// `note.move {ids, startBy?, pitchBy?}`: all by the same distance, or none. A note that a shorter pattern
+/// left past its end may be moved back.
 pub fn move_notes(edit: &mut Edit<'_, '_>, given: Params<'_>) -> Result<Value> {
     let start_by = given.distance("startBy")?.unwrap_or(0);
     let pitch_by = given.whole("pitchBy", -127, 127)?.unwrap_or(0);
     let ids = given.ids("ids")?;
     for (index, note) in notes(edit, &ids)?.into_iter().enumerate() {
         let start = note.start.units() + start_by;
-        if !(0..=MAX_BEATS).contains(&start) {
+        if start < 0 {
             return Err(invalid(format!(
                 "`startBy` would take `ids[{index}]`, which starts at {}, before the start of its pattern",
                 note.start.quarters_text()
+            )));
+        }
+        let home = edit.model.pattern_of(&note.id);
+        if let Some(pattern) = home.filter(|pattern| start_by > 0 && start >= pattern.duration.units()) {
+            return Err(invalid(format!(
+                "`startBy` would take `ids[{index}]`, which starts at {}, past the end of its pattern at {}, where it is not heard: make the pattern longer first, with pattern.set",
+                note.start.quarters_text(),
+                pattern.duration.quarters_text()
             )));
         }
         let pitch = i64::from(note.pitch) + pitch_by;

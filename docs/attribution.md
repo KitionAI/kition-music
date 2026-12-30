@@ -6,17 +6,17 @@ executable.
 
 | Library | License | Through |
 |---|---|---|
-| Kition SDK: `kition-kit`, `kition-container`, `kition-headless`, `kition-kit-server`, `kition-media-music`, `kition-media-music-worklet`, `kition-media-source`, `kition-media-playback`, `kition-media-audio-dsp` | Apache-2.0 | direct, pinned by commit in `Cargo.toml` |
-| Kition SDK: `kition-kdm`, `kition-package`, `kition-kit-process-protocol`, `kition-media-synth`, `kition-media-mixer` and the other `kition-media-*` crates in `Cargo.lock` | Apache-2.0 | the Kition SDK crates above |
+| Kition Base: `kition-kit`, `kition-container`, `kition-headless`, `kition-kit-server`, `kition-media-music`, `kition-media-music-worklet`, `kition-media-source`, `kition-media-playback`, `kition-media-audio-dsp` | Apache-2.0 | direct, pinned by commit in `Cargo.toml` |
+| Kition Base: `kition-kdm`, `kition-package`, `kition-kit-process-protocol`, `kition-media-synth`, `kition-media-mixer` and the other `kition-media-*` crates in `Cargo.lock` | Apache-2.0 | the crates of Kition Base above |
 | symphonia and its 13 crates named in [NOTICE](../NOTICE) | MPL-2.0 | `kition-media-playback` (decoding audio files), unmodified |
 | serde_json | MIT OR Apache-2.0 | direct |
 | base64 | MIT OR Apache-2.0 | direct (files in command answers) |
 | png | MIT OR Apache-2.0 | direct (pictures of a song) |
 
-The tests also use the SDK's `kition-kit-host` and `kition-kits`, which are in no build of the kit.
+The tests also use Kition Base's `kition-kit-host` and `kition-kits`, which are in no build of the kit.
 
 The papers, standards and textbooks that the instruments, the effects and the measurements follow are cited
-where they are used, in the sources of the SDK's
+where they are used, in the sources of Kition Base's
 [`synth`](https://github.com/KitionPkg/kition-base/tree/main/crates/media/synth) and
 [`audio-dsp`](https://github.com/KitionPkg/kition-base/tree/main/crates/media/audio-dsp).
 

@@ -2,7 +2,7 @@
 
 A song is a KDM state; a command is one transaction of it; the page's editor and an agent's
 headless process run the same engine. This page says what is particular to Music. What every kit
-shares is in the [Kition SDK's architecture](https://github.com/KitionPkg/kition-base/blob/main/docs/architecture/README.md).
+shares is in the [architecture of Kition Base](https://github.com/KitionPkg/kition-base/blob/main/docs/architecture/README.md).
 
 ## Layers
 
@@ -79,7 +79,7 @@ names the nearest lengths.
 
 `score::score` turns a song into what kition-base plays (`kition_media_music::Score`): every note, key
 of an automation and fade at its sample, every track a strip of a mixer, with tempo, swing and
-repeated clips worked out. The SDK renders it; it knows no song. Three rules follow from how that is
+repeated clips worked out. Kition Base renders it; it knows no song. Three rules follow from how that is
 done:
 
 - **The same samples everywhere.** A page and a headless process render the same bits, in pieces of
@@ -138,8 +138,10 @@ preset that changes later changes no song.
   `meta.json` and `content.json`, the state without history. The same song gives the same bytes.
 - **Audio files stay with the host.** The page has its host keep the bytes of a file (`asset.put`), hands
   the engine those it lacks (`missingAssets`, `giveAsset`) and has the host keep what only the song's file
-  brought (`heldAssets`, `assetBytes`). None of this is an edit. Where no host keeps files, the song's file
-  carries them as `assets/<sha256>`. Changes exchanged between copies of a song name a file and do not
+  brought (`heldAssets`, `assetBytes`). None of this is an edit. An agent's file is read (`readRecording`), kept
+  by the host and staged (`stageAsset`) for the command that names it: it takes nothing of the hour and the
+  1 GB a song has before its step runs, and is let go of when the command does not. Where no host keeps files,
+  the song's file carries them as `assets/<sha256>`. Changes exchanged between copies of a song name a file and do not
   hold it: each copy has it from its own host.
 - **The engine holds the file of a deleted recording for an undo.** One a host keeps goes, the oldest first,
   when the 1 GB there is for all files is needed, and is asked for again after the undo (`missingAssets`).
@@ -187,7 +189,11 @@ AudioWorklet (`web/public/player/worklet.js`).
   blocks of sound, and many at once would make it late. The player keeps it: a plan after an edit names it
   again, and nothing is sent twice.
 - **An edit while it plays is a new plan.** A strip is known by its track, so instruments and effects
-  that did not change go on ringing.
+  that did not change go on ringing. What is played begins once the last plan that was sent is the one that is
+  heard, so nothing of a song that is closed sounds in the next.
+- **What is played waits for its sounds.** The recordings of an instrument are fetched when a song first plays
+  it. Playing begins when the engine and the player have those of the song as it is now, or when it is known
+  that they cannot be had, which takes a minute at most for each file.
 - **A key is heard soon, and the song does not break off.** The sound is computed 5 ms ahead: less, and
   whatever else the computer does is heard as a gap; more, and a key is late.
 - **The picture follows the sound.** The worklet tells where it is on the audio clock, and the page adds

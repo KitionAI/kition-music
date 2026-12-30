@@ -1,10 +1,11 @@
 /** The selected key in numbers: its bar and beat, its value, and how the value goes on from it. */
 import { TrashIcon } from '@kition/tessera/icons/react'
-import { IconButton, NumberField, Select } from '@kition/base/editor'
+import { IconButton, NumberField, Select, toast } from '@kition/base/editor'
 import { useMusic } from '../music'
 import type { Key } from '../song/model'
+import { FURTHEST } from '../song/time'
 import { EASINGS, eased, easingName, type EasingName } from './curve'
-import { barStart, changed, moved, withoutKeys } from './keys'
+import { changed, inBar, placed, withoutKeys } from './keys'
 import type { Target } from './targets'
 
 type KeyBarProps = {
@@ -23,10 +24,13 @@ export function KeyBar({ target, keys, chosen, onChoose, onPreview, onPut }: Key
   if (!key) return null
   const one = chosen.size === 1
   const { bar, beat, rest } = time.position(key.time)
-  const goTo = (at: number, final: boolean) => {
-    const next = moved(keys, chosen, Math.round(at) - key.time, 0, target)
-    if (final) onPut(next)
+  /** Whether there is such a place: the field shows where the key still is when there is none. */
+  const goTo = (at: number | null, final: boolean) => {
+    const next = placed(keys, chosen, key.time, at, target)
+    if (final && next) onPut(next)
     else onPreview(next)
+    if (final && !next) toast.error(t('lane.tooFar', { bar: time.position(FURTHEST).bar }))
+    return next !== null
   }
   const names = [...chosen].map((at) => (keys[at] ? easingName(keys[at]) : null))
   const easing = names.every((name) => name === names[0]) ? names[0] : null
@@ -35,7 +39,7 @@ export function KeyBar({ target, keys, chosen, onChoose, onPreview, onPut }: Key
     <span className="music-lane-keybar" role="group" aria-label={t('lane.selected')} data-testid="music-lane-keybar">
       {one ? (
         <>
-          <NumberField label={t('lane.bar')} size="2xs" width={78} value={bar} min={1} step={1} disabled={readOnly} selectOnFocus onChange={(next, final) => goTo(barStart(time, key.time, next) + key.time - time.barStart(key.time), final)} testId="music-lane-bar" />
+          <NumberField label={t('lane.bar')} size="2xs" width={78} value={bar} min={1} step={1} disabled={readOnly} selectOnFocus onChange={(next, final) => goTo(inBar(time, key.time, next), final)} testId="music-lane-bar" />
           <NumberField
             label={t('lane.beat')}
             size="2xs"

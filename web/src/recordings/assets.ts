@@ -43,8 +43,10 @@ export class SoundAssets {
   refused: ReadonlyMap<string, Refusal | null> = new Map()
   /** The sounds the song named at the last look. */
   private named: ReadonlySet<string> = new Set()
-  private running: Promise<boolean> | null = null
+  private running: Promise<void> | null = null
   private again = false
+  /** Who waits for what the engine lacks at the next look. */
+  private asking: ((some: boolean) => void)[] = []
 
   constructor(
     private readonly host: HostConnection,
@@ -75,11 +77,16 @@ export class SoundAssets {
   }
 
   /**
-   * Has the host keep what only the song's file brought, and hands the engine what it lacks: a sound it
-   * never had, or let go of while the song did not name it. `named` are the sounds of the song now.
-   * Whether it got any.
+   * Hands the engine what it lacks, a sound it never had or let go of while the song did not name it, and
+   * then has the host keep what only the song's file brought. `named` are the sounds of the song now.
+   * `lacked` is settled once the engine has what there was, with whether it got any; `all` when all is done.
    */
-  sync(named: readonly string[]): Promise<boolean> {
+  sync(named: readonly string[]): { lacked: Promise<boolean>; all: Promise<void> } {
+    const lacked = new Promise<boolean>((done) => this.asking.push(done))
+    return { lacked, all: this.look(named) }
+  }
+
+  private look(named: readonly string[]): Promise<void> {
     this.named = new Set(named)
     // The engine keeps a file of another length, and does not ask for it again: what was said of it stays.
     const refused = [...this.refused].filter(([ref, why]) => why === 'otherLength' || this.named.has(ref))
@@ -89,28 +96,39 @@ export class SoundAssets {
       return this.running
     }
     const run = async () => {
-      let got = false
       do {
         this.again = false
-        got = (await this.once()) || got
+        const asking = this.asking.splice(0)
+        let got = false
+        try {
+          got = await this.fetch()
+        } finally {
+          for (const done of asking) done(got)
+        }
+        await this.keep()
       } while (this.again)
-      return got
     }
     this.running = run().finally(() => {
       this.running = null
+      // After an error nobody waits for a look that is not taken.
+      for (const done of this.asking.splice(0)) done(false)
     })
     return this.running
   }
 
-  private async once(): Promise<boolean> {
+  private async keep(): Promise<void> {
     const { doc, host, kept } = this
-    if (this.canKeep) {
-      for (const { ref, mime, name } of JSON.parse(await doc.invoke<string>('heldAssets')) as Held[]) {
-        if (kept.has(ref)) continue
-        const bytes = await doc.invoke<Uint8Array>('assetBytes', ref)
-        if (bytes.byteLength && (await putAsset(host, bytes, mime, name).catch(() => null)) === ref) kept.add(ref)
-      }
+    if (!this.canKeep) return
+    for (const { ref, mime, name } of JSON.parse(await doc.invoke<string>('heldAssets')) as Held[]) {
+      if (kept.has(ref)) continue
+      const bytes = await doc.invoke<Uint8Array>('assetBytes', ref)
+      if (bytes.byteLength && (await putAsset(host, bytes, mime, name).catch(() => null)) === ref) kept.add(ref)
     }
+  }
+
+  /** Whether the engine got any of what it lacks. */
+  private async fetch(): Promise<boolean> {
+    const { doc, host, kept } = this
     let got = false
     for (const ref of JSON.parse(await doc.invoke<string>('missingAssets')) as string[]) {
       if (this.refused.has(ref)) continue

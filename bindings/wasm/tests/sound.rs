@@ -323,6 +323,37 @@ fn a_stem_too_loud_for_its_file_is_refused() {
     assert!(peak > 1.0, "all of it is there: {peak}");
 }
 
+/// A song that is too loud for its file is written, and it is said by how much; the editor is told as well.
+#[test]
+fn a_song_too_loud_for_its_file_is_told() {
+    let (mut doc, bass) = two();
+    let told = |doc: &mut MusicDocument, depth: u64| {
+        let params = json!({ "format": "wav", "bitDepth": depth });
+        let answer = run(doc, "file.export", params.clone());
+        let job = doc.export_start(&params).unwrap();
+        let last = loop {
+            let report = doc.export_step(job).unwrap();
+            if report["finished"] == true {
+                break report;
+            }
+        };
+        assert_eq!(last["cut"], false);
+        (answer["warnings"].clone(), number(&last["over"]))
+    };
+    assert_eq!(told(&mut doc, 24), (Value::Null, 0.0));
+    run(&mut doc, "track.set", json!({ "id": bass, "volume": 15 }));
+    run(&mut doc, "track.set", json!({ "id": "track:master", "volume": 15 }));
+    let samples = left(&exported(&mut doc, json!({ "format": "wav" }))[0].1);
+    assert!(samples.iter().any(|sample| sample.abs() > 0.999), "it is as loud as the file can be");
+    for depth in [16, 24] {
+        let (warnings, over) = told(&mut doc, depth);
+        let [warning] = &warnings.as_array().unwrap()[..] else { panic!("{warnings}") };
+        let words = [format!("{over:.1} dB louder than a file of {depth} bits"), "`bitDepth` 32".to_owned()];
+        assert!(over > 0.0 && words.iter().all(|word| warning.as_str().unwrap().contains(word)), "{warning} {over}");
+    }
+    assert_eq!(told(&mut doc, 32), (Value::Null, 0.0), "all of it is in the file");
+}
+
 /// Said before anything is rendered: what is too long for a file, and for time itself.
 #[test]
 fn a_song_too_long_to_export_is_refused_at_once() {

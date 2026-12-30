@@ -1,8 +1,17 @@
 import { exportedFiles, toast, type ExportedFile, type ExportOptions, type ExportRun, type KitEditor } from '@kition/base/editor'
 import { bringInstruments } from './player/instruments'
 
-/** What one step of an export to WAV files answers (the engine's `exportStep`): `outputs`, the file it finished. */
-type Report = { finished: boolean; progress: number; outputs: unknown[] }
+/**
+ * What one step of an export to WAV files answers (the engine's `exportStep`): `outputs`, the file it finished;
+ * `over`, how many dB the song is louder than its file holds, or 0; `cut`, whether something sounds on where a file ends.
+ */
+type Report = { finished: boolean; progress: number; outputs: unknown[]; over: number; cut: boolean }
+
+/** What is heard in the song and is not in its files, in words. */
+export const lost = (t: KitEditor['t'], { over, cut }: Pick<Report, 'over' | 'cut'>): string[] => [
+  ...(over > 0 ? [t('export.over', { over: over.toFixed(1) })] : []),
+  ...(cut ? [t('export.cut')] : []),
+]
 
 /**
  * An export: a MIDI file at once, WAV files a second of the song at a time, so the page goes on, tells
@@ -28,7 +37,10 @@ const run = (t: KitEditor['t']): ExportRun => async (params, { signal, progress,
       const report = JSON.parse(await doc.invoke<string>('exportStep', job)) as Report
       // Taken as it is made: the engine holds one file at a time.
       if (report.outputs.length) made.push(...(await files(report)))
-      if (report.finished) return made
+      if (report.finished) {
+        for (const words of lost(t, report)) toast.warning(words)
+        return made
+      }
       progress({ fraction: report.progress })
     }
   } catch (error) {

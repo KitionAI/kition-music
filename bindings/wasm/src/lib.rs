@@ -1,4 +1,4 @@
-//! `kition-music-kit`: the Music kit's engine (`kit.music`) on the Kition SDK, engine contract 2.
+//! `kition-music-kit`: the Music kit's engine (`kit.music`) on Kition Base, engine contract 2.
 //!
 //! A song is a KDM state (`kition-music-kdm`), its `.kmusic` file the content of that state. A
 //! command is one transaction of it (`kition-music-model`). The same document runs in the page as

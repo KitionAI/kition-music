@@ -17,6 +17,7 @@ input: []
 steps:
   - cargo-test: { package: kition-music-model, test: commands, filter: an_automation_goes_with_the_sections }
   - cargo-test: { package: kition-music-model, test: commands, filter: a_ramp_sounds_the_same_after_a_section_is_duplicated }
+  - cargo-test: { package: kition-music-model, test: commands, filter: a_ramp_that_is_cut_inside_a_step_sounds_the_same }
 expected:
   - { actual: "out:cargo-test", compare: exit, value: 0 }
 since: "2026-12-28"

@@ -179,6 +179,36 @@ fn a_ramp_sounds_the_same_after_a_section_is_duplicated() {
     }
 }
 
+/// A cut may lie inside a step of a ramp, which need not begin on a sixteenth note: what is left of the step sounds
+/// as it did, and the steps after it start where they did.
+#[test]
+fn a_ramp_that_is_cut_inside_a_step_sounds_the_same() {
+    let from = 3 * QUARTER + 13 * QUARTER / 16;
+    let beat = |at: i64| kition_music_kdm::Beat::new(at).unwrap();
+    // One step alone, one that ends before the second section does, and one that goes on after it.
+    for to in [from + QUARTER / 4, 7 * QUARTER, 9 * QUARTER] {
+        for (id, stretches) in [("section:intro", [(0, 1), (0, 1), (1, 2), (2, 3)]), ("section:main", [(0, 1), (1, 2), (1, 2), (2, 3)])] {
+            let mut bench = Bench::new();
+            bench.run("section.set", json!({ "id": "section:intro", "duration": BAR }));
+            bench.run("section.set", json!({ "id": "section:main", "start": BAR, "duration": BAR, "phrase": null }));
+            bench.run(
+                "song.setTempo",
+                json!({ "tempos": [{ "start": 0, "bpm": 60 }, { "start": from, "bpm": 60, "ramp": true }, { "start": to, "bpm": 180 }] }),
+            );
+            let before = bench.model.map.timing().unwrap();
+            bench.run("edit.duplicate", json!({ "ids": [id] }));
+            let after = bench.model.map.timing().unwrap();
+            for (nth, (first, last)) in (0..).zip(stretches) {
+                for at in (first * BAR..last * BAR).step_by(QUARTER as usize / 32) {
+                    let place = nth * BAR + at - first * BAR;
+                    let (is, was) = (after.milli_bpm_at(beat(place)), before.milli_bpm_at(beat(at)));
+                    assert!(is.abs_diff(was) <= 1, "{id}, a ramp to {to}: {is} at {place}, not {was}");
+                }
+            }
+        }
+    }
+}
+
 #[test]
 fn tracks_play_into_submixes_but_never_in_a_circle() {
     let mut bench = Bench::new();

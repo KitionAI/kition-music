@@ -392,12 +392,22 @@ fn written(tempos: &[Tempo], at: i64) -> (u32, bool) {
     ((f64::from(tempo.milli_bpm) + (f64::from(next.milli_bpm) - f64::from(tempo.milli_bpm)) * part).round() as u32, true)
 }
 
-/// The tempos in a stretch, counted from its start. With `cut` nothing of a ramp that goes on past its end is
-/// left there, and its steps up to it sound as they did.
-fn tempos_in(all: &[Tempo], span: Span, cut: bool) -> Vec<Tempo> {
+/// The tempos in a stretch, counted from its start; `timing` says how all of them sound. With `cut` nothing of a ramp
+/// that goes on past its end is left there, and its steps up to it sound as they did.
+fn tempos_in(all: &[Tempo], timing: &Timing, span: Span, cut: bool) -> Vec<Tempo> {
     let beat = |at: i64| Beat::new(at - span.from).unwrap_or_default();
     let (milli_bpm, ramp) = written(all, span.from);
     let mut out = vec![Tempo { start: beat(span.from), milli_bpm, ramp }];
+    let after = all.partition_point(|tempo| tempo.start.units() <= span.from);
+    let under_way = after.checked_sub(1).and_then(|at| all.get(at)).zip(all.get(after)).filter(|(tempo, _)| tempo.ramp);
+    let into = under_way.map_or(0, |(tempo, _)| (span.from - tempo.start.units()) % RAMP_STEP);
+    if let Some((_, goal)) = under_way.filter(|_| into > 0) {
+        // The rest of the step it begins in sounds as it did, and the ramp goes on where the next one starts.
+        let sounds = timing.milli_bpm_at(Beat::new(span.from).unwrap_or_default());
+        let next = span.from - into + RAMP_STEP;
+        out = vec![Tempo { start: beat(span.from), milli_bpm: sounds, ramp: false }];
+        out.extend((next < goal.start.units().min(span.to)).then(|| Tempo { start: beat(next), milli_bpm: written(all, next).0, ramp: true }));
+    }
     let own = all.iter().filter(|tempo| tempo.start.units() > span.from && tempo.start.units() < span.to);
     out.extend(own.map(|tempo| Tempo { start: beat(tempo.start.units()), ..*tempo }));
     let Some(last) = out.last_mut().filter(|tempo| cut && tempo.ramp) else { return out };
@@ -421,6 +431,7 @@ fn tempos_in(all: &[Tempo], span: Span, cut: bool) -> Vec<Tempo> {
 /// The tempos and the meters of the new song.
 fn rearranged_map(map: &MusicMap, runs: &[Run], tail: Tail) -> Result<MusicMap> {
     let beat = |units: i64| Beat::new(units).unwrap_or_default();
+    let timing = map.timing().map_err(invalid)?;
     let mut new = MusicMap { tempos: Vec::new(), meters: Vec::new(), sections: Vec::new() };
     let put_tempo = |new: &mut MusicMap, tempo: Tempo| {
         if !new.tempos.last().is_some_and(|before| !before.ramp && !tempo.ramp && before.milli_bpm == tempo.milli_bpm) {
@@ -446,7 +457,7 @@ fn rearranged_map(map: &MusicMap, runs: &[Run], tail: Tail) -> Result<MusicMap> 
         let own = map.meters.iter().filter(|meter| meter.start.units() > span.from && meter.start.units() < span.to);
         let own = own.map(|meter| Meter { start: beat(meter.start.units() - span.from), ..*meter });
         let own_meters: Vec<Meter> = std::iter::once(first).chain(own).collect();
-        let (cut, whole) = (tempos_in(&map.tempos, span, true), tempos_in(&map.tempos, span, false));
+        let [cut, whole] = [true, false].map(|cut| tempos_in(&map.tempos, &timing, span, cut));
         for (nth, start) in run.starts().enumerate() {
             let held = (new.tempos.len(), new.meters.len());
             // Where the song still ends as it did, a ramp goes on to the tempo it goes to.

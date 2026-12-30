@@ -187,7 +187,8 @@ pub fn save_file(kdm_state: &KdmState, base: Option<&FileBase>) -> Result<SavedF
     save_package(kdm_state, base, &Assets::new())
 }
 
-/// [`save_file`] with those of `assets` in it that the song's recordings name.
+/// [`save_file`] with those of `assets` in it that the song's recordings name. They are not looked at: one
+/// that is not what its name says is dropped when the file is opened.
 pub fn save_package(kdm_state: &KdmState, base: Option<&FileBase>, assets: &Assets) -> Result<SavedFile> {
     let doc_id = kdm_state.doc_id().to_string();
     let base = base.filter(|base| base.doc_id == doc_id);

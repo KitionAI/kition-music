@@ -13,8 +13,9 @@
 use std::collections::BTreeSet;
 use std::sync::{Arc, OnceLock};
 
+use kition_kit::kdm::asset::sha256_hex;
 use kition_kit::kdm::{ActorId, DocId, KdmError, KdmState, ObjectId, Origin, Schema, Tx};
-use kition_kit::session::{BlobSink, BlobSource, Damage, KitModel, Result};
+use kition_kit::session::{BlobSink, BlobSource, Damage, KitError, KitModel, Result};
 use serde_json::{Map, Value, json};
 
 pub mod file;
@@ -138,10 +139,19 @@ impl KitModel for SongModel {
         Ok(opened.kdm_state)
     }
 
-    /// The file with the audio files of its recordings that `blobs` holds.
+    /// The file with the audio files of its recordings that `blobs` holds. Refused when `blobs` answers other
+    /// bytes for one than those it is named after: such an entry is dropped when the file is opened. One it does
+    /// not hold is no error: the file names it only, and whoever has it can give it, as a host does.
     fn export(&self, kdm_state: &KdmState, _name: &str, blobs: &dyn BlobSource) -> Result<Vec<u8>> {
-        let held = |hash: String| blobs.get(&hash).map(|bytes| (hash, Arc::new(bytes.to_vec())));
-        let assets = file::named_assets(kdm_state)?.into_iter().filter_map(held).collect();
+        let mut assets = file::Assets::new();
+        for hash in file::named_assets(kdm_state)? {
+            let Some(bytes) = blobs.get(&hash) else { continue };
+            let own = sha256_hex(&bytes);
+            if own != hash {
+                return Err(KitError::new(format!("damaged: the audio file {hash} of a recording was given with the bytes of another, {own}")));
+            }
+            assets.insert(hash, Arc::new(bytes.to_vec()));
+        }
         file::save_package(kdm_state, None, &assets).map(|saved| saved.bytes)
     }
 }

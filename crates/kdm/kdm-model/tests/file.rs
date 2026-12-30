@@ -123,6 +123,36 @@ fn a_damaged_recording_is_a_missing_one() {
     assert_eq!(again.extra, [("assets/notes.txt".to_owned(), b"kept".to_vec())], "what is no audio file by its name is kept");
 }
 
+/// A store that answers other bytes for a recording than those it is named after is refused, and no file is
+/// made. One that does not hold it makes the file without it, which names the recording and its audio file, as
+/// where a host keeps them.
+#[test]
+fn a_store_with_other_bytes_for_a_recording_is_refused() {
+    use kition_kit::session::{BlobSink, BlobSource, KitModel, MemoryBlobs};
+    /// Answers the same bytes for whatever it is asked for.
+    struct Always(&'static [u8]);
+    impl BlobSource for Always {
+        fn get(&self, _hash: &str) -> Option<std::sync::Arc<[u8]>> {
+            Some(self.0.into())
+        }
+    }
+    let state = recorded(b"sound");
+    let model = SongModel::read(&state).unwrap();
+    let error = model.export(&state, "Song.kmusic", &Always(b"other")).unwrap_err().to_string();
+    assert!(error.starts_with("damaged") && error.contains(&sha256_hex(b"sound")) && error.contains(&sha256_hex(b"other")), "{error}");
+    let carries = |blobs: &dyn BlobSource| {
+        let bytes = model.export(&state, "Song.kmusic", blobs).unwrap();
+        let opened = open_file(&bytes, ActorId::random()).unwrap();
+        let song = SongModel::read(&opened.kdm_state).unwrap();
+        assert_eq!(song.recordings.iter().map(|own| own.asset.hash()).collect::<Vec<_>>(), [Some(sha256_hex(b"sound").as_str())]);
+        opened.assets
+    };
+    let mut blobs = MemoryBlobs::default();
+    assert!(carries(&blobs).is_empty());
+    blobs.put(b"sound", "audio/wav");
+    assert_eq!(carries(&blobs), carrying(&[b"sound"]));
+}
+
 /// Packed data that is broken is another thing than a file that is not the one it is named after: such a
 /// file was cut or overwritten, and nothing of it is trusted.
 #[test]

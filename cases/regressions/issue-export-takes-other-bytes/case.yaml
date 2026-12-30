@@ -1,0 +1,19 @@
+format: 1
+id: regressions/issue-export-takes-other-bytes
+feature: music.recordings
+intent: >-
+  SongModel::export makes no file of a song when its blob store answers other bytes for a recording than
+  those the recording names: the file would open without that recording's sound. When the store does not
+  hold them the file is made, and names the recording and its audio file.
+layer: gate
+dimension: data-safety
+source:
+  kind: synthetic
+  from: "a store that answers the bytes of another file for a recording"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-music-kdm, test: file, filter: a_store_with_other_bytes_for_a_recording_is_refused }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-29"

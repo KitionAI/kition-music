@@ -4,7 +4,8 @@ feature: music.playback
 intent: >-
   A song that is opened in the place of another, as when its file was changed elsewhere, is silent and
   at its start until it is played, and repeats nothing. The one before went on playing, and the new one
-  took up its place and its loop.
+  took up its place and its loop. When it is played, nothing of the one before is heard while it is made
+  ready.
 layer: gate
 dimension: function
 source:

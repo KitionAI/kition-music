@@ -100,9 +100,13 @@ try {
     await settled()
     step('playing waits for recordings that are being fetched', !thread.plays && player.state.get().playing)
     same('at the place it was to start from', player.beat(), 0)
-    fetched.resolve(true)
+    player.came()
+    fetched.resolve()
     await settled()
     step('and until the song is told of them', !thread.plays)
+    player.setSounds([], async () => new Uint8Array(32), player.arrivals - 1)
+    await settled()
+    step('by a look that was not before they came', !thread.plays)
     const part = later()
     player.setSounds([sound(1)], () => part.promise)
     await settled()
@@ -140,7 +144,7 @@ try {
     player.expect(slow.promise)
     player.play()
     player.pause()
-    slow.resolve(false)
+    slow.resolve()
     await settled()
     step('what was stopped meanwhile does not begin', !thread.plays && !player.state.get().playing)
   }
@@ -202,7 +206,160 @@ try {
     step('the next one does not play by itself', !thread.plays && !player.state.get().playing)
     player.play()
     step('nor does it wait for what was on its way to the last one', thread.plays)
-    old.resolve(true)
+    old.resolve()
+  }
+  {
+    const player = await playing([])
+    player.expect(later().promise)
+    player.play()
+    await settled()
+    const before = thread.sent.length
+    player.reset()
+    await settled()
+    step('what was to play when its song was closed is not begun', !thread.sent.slice(before).some(({ play }) => play === true) && !player.state.get().playing)
+  }
+
+  // The recordings of instruments, each a file that is fetched: what a song waits for is what it plays now.
+  {
+    const { bringInstruments, expectInstruments } = await server.ssrLoadModule('/src/player/instruments.ts')
+    const [before, timeout] = [globalThis.fetch, AbortSignal.timeout]
+    const limits = []
+    globalThis.document = { baseURI: 'http://127.0.0.1/' }
+    /** The fetches of each instrument that are under way, by its kind; one that is given up fails. */
+    const under = new Map()
+    globalThis.fetch = (url, { signal } = {}) => {
+      const [kind, end] = url.pathname.split('/').at(-1).split('.')
+      if (end === 'wasm') return before(url)
+      if (end === 'json') return Promise.resolve({ ok: true, text: async () => '[]' })
+      const file = later()
+      signal?.addEventListener('abort', () => file.reject(signal.reason))
+      under.set(kind, file)
+      return file.promise
+    }
+    AbortSignal.timeout = (after) => {
+      const limit = new AbortController()
+      limits.push([after, limit])
+      return limit.signal
+    }
+    /** An engine whose song plays `kinds`, of which it has none. */
+    const engineOf = (...kinds) => {
+      const has = []
+      return { has, kinds, invoke: async (method, kind) => (method === 'missingInstruments' ? JSON.stringify(kinds.filter((one) => !has.includes(one))) : void has.push(kind)) }
+    }
+    const arrives = (kind) => under.get(kind).resolve({ ok: true, arrayBuffer: async () => new ArrayBuffer(8) })
+    const outcome = (brought) => brought.then(() => 'all', (error) => error.message)
+
+    let player = await playing([])
+    let engine = engineOf('piano')
+    let { letGo } = expectInstruments(engine, player, () => undefined)
+    player.play()
+    await settled()
+    step('a song waits for the recordings of its piano', !thread.plays)
+    // Another change of the song that still plays it.
+    letGo()
+    letGo = expectInstruments(engine, player, () => undefined).letGo
+    await settled()
+    step('also after an edit that leaves it there', !thread.plays)
+    letGo()
+    expectInstruments(engineOf(), player, () => undefined)
+    await settled()
+    step('and not when it plays it no more', thread.plays)
+
+    player = await playing([])
+    engine = engineOf('guitar', 'flute')
+    let came = 0
+    const both = expectInstruments(engine, player, () => (came += 1))
+    player.play()
+    await settled()
+    under.get('guitar').reject(new Error('no network'))
+    await settled()
+    step('one that cannot be had does not end the wait for another', !thread.plays)
+    arrives('flute')
+    same('which is told of when it is there', [await outcome(both.brought), came, engine.has], ['no network', 1, ['flute']])
+    await settled()
+    step('and is waited for until the song is told of it', !thread.plays)
+    player.setSounds([], async () => new Uint8Array(32))
+    step('then it plays', thread.plays)
+
+    player = await playing([])
+    engine = engineOf('fiddle', 'zither')
+    came = 0
+    const slow = expectInstruments(engine, player, () => (came += 1))
+    player.play()
+    await settled()
+    arrives('zither')
+    await settled()
+    same('one that is there is told of while another stalls', [came, engine.has, thread.plays], [1, ['zither'], false])
+    player.setSounds([], async () => new Uint8Array(32))
+    step('no fetch is without a limit', limits.length > 0 && limits.every(([after]) => after <= 60_000))
+    for (const [, limit] of limits) limit.abort(new Error('too slow'))
+    same('one that stalls is given up', await outcome(slow.brought), 'too slow')
+    await settled()
+    step('and the song plays without it', thread.plays)
+    const lost = outcome(bringInstruments(engine))
+    await settled()
+    under.get('fiddle').reject(new Error('no network'))
+    same('an export is refused without it', await lost, 'no network')
+    Object.assign(globalThis, { fetch: before })
+    AbortSignal.timeout = timeout
+    delete globalThis.document
+  }
+
+  // The audio thread, over a module that has a score ready some blocks after it was sent and sounds as its number.
+  {
+    let made
+    const Processor = class {
+      port = { postMessage: () => undefined }
+    }
+    const memory = { buffer: new ArrayBuffer(4_096) }
+    let [now, next, on] = [0, null, false]
+    const exports = {
+      memory,
+      music_input: () => 0,
+      music_load: () => {
+        const [voice, blocks] = new Uint8Array(memory.buffer)
+        if (voice) next = { voice, blocks }
+        return voice ? 0 : -1
+      },
+      music_play: (plays) => void (on = plays === 1),
+      music_seek: () => undefined,
+      music_process: () => {
+        if (next && next.blocks-- <= 0) [now, next] = [next.voice, null]
+        new Float32Array(memory.buffer, 2_048, 256).fill(on ? now : 0)
+        return 2_048
+      },
+      music_is_replacing: () => (next ? 1 : 0),
+      music_strips: () => 0,
+      music_peaks: () => 0,
+      music_position: () => 0,
+    }
+    const WebAssembly = { Module: class {}, Instance: class { exports = exports } }
+    new Function('AudioWorkletProcessor', 'registerProcessor', 'WebAssembly', 'sampleRate', 'currentTime', readFileSync(new URL('../public/player/worklet.js', import.meta.url), 'utf8'))(Processor, (_, of) => (made = of), WebAssembly, RATE, 0)
+    const audio = new made({ processorOptions: { bytes: null } })
+    const says = (...messages) => messages.forEach((data) => audio.port.onmessage({ data }))
+    const plan = (voice, blocks) => ({ plan: Uint8Array.of(voice, blocks).buffer, id: 1 })
+    /** What is heard in the next blocks. */
+    const hears = (blocks) =>
+      Array.from({ length: blocks }, () => {
+        const [left, right] = [new Float32Array(128), new Float32Array(128)]
+        audio.process([], [[left, right]])
+        return left[0]
+      })
+    says(plan(1, 0))
+    hears(1)
+    says({ play: true })
+    same('a song plays', hears(2), [1, 1])
+    says(plan(2, 2))
+    same('and goes on while it is edited', hears(4), [1, 1, 2, 2])
+    const closes = [{ play: false, seek: 0, jump: 1 }, { gone: true }]
+    says(...closes, plan(3, 3), { play: true })
+    same('nothing of a closed one is heard before the next', hears(6), [0, 0, 0, 0, 3, 3])
+    says(...closes, plan(4, 3), { play: true }, { play: false })
+    same('which does not play when it was stopped meanwhile', hears(6), [0, 0, 0, 0, 0, 0])
+    says(...closes, plan(0, 0), { play: true })
+    same('nor does the closed one in place of one that is refused', hears(3), [0, 0, 0])
+    says(plan(5, 0))
+    same('but the one after it does', hears(3), [0, 5, 5])
   }
 
   // File > Import takes its time: another song may be there when the file is chosen, or when the person has answered.

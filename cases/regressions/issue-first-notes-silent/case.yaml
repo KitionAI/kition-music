@@ -4,7 +4,8 @@ feature: music.playback
 intent: >-
   What is played while the recordings of its instruments, or its own sounds, are still on their way
   begins once the audio thread has them, with its first note. It began at once, and the notes up to then
-  were silent. What cannot be had is not waited for, and a change while the song plays does not stop it.
+  were silent. What cannot be had, or not within a minute, is not waited for, nor what the song does not
+  play any more; each instrument is heard as it comes. A change while the song plays does not stop it.
 layer: gate
 dimension: function
 source:

@@ -8,6 +8,8 @@ import type { Player } from './player'
 
 /** Those that take longer than this are said to be read (milliseconds). */
 const PATIENCE = 400
+/** A file that is not there after so long is given up (milliseconds): nothing waits for one that stalls. The next change of the song asks for it again. */
+const LONGEST = 60_000
 
 type Files = readonly [zones: string, sound: Uint8Array]
 /** Asked for once at a time, whoever needs them. */
@@ -15,7 +17,7 @@ const underWay = new Map<string, Promise<Files>>()
 
 async function read(kind: string): Promise<Files> {
   const file = async (end: string) => {
-    const answer = await fetch(new URL(`./instruments/${kind}.${end}`, document.baseURI))
+    const answer = await fetch(new URL(`./instruments/${kind}.${end}`, document.baseURI), { signal: AbortSignal.timeout(LONGEST) })
     if (!answer.ok) throw new Error(`${kind}.${end}: ${answer.status}`)
     return answer
   }
@@ -31,11 +33,29 @@ function filesOf(kind: string): Promise<Files> {
 
 const missing = async (doc: KitEngine) => JSON.parse(await doc.invoke<string>('missingInstruments')) as string[]
 
-/** Hands the engine the recordings its song plays and it lacks: whether there were any. Fails when one cannot be read. */
-export async function bringInstruments(doc: KitEngine): Promise<boolean> {
-  const kinds = await missing(doc)
-  await Promise.all(kinds.map(async (kind) => doc.invoke('giveInstrument', kind, ...(await filesOf(kind)))))
-  return kinds.length > 0
+/**
+ * Hands the engine the recordings its song plays and it lacks, each instrument's as they come: `came` after each. Fails
+ * when some cannot be read, once the others are there.
+ */
+export async function bringInstruments(doc: KitEngine, came: () => void = () => undefined): Promise<void> {
+  const bring = async (kind: string) => {
+    await doc.invoke('giveInstrument', kind, ...(await filesOf(kind)))
+    came()
+  }
+  for (const one of await Promise.allSettled((await missing(doc)).map(bring))) if (one.status === 'rejected') throw one.reason
+}
+
+/**
+ * As `bringInstruments`, for a song that is played: the player waits for them, until `letGo` is called because the song
+ * has changed and is looked at anew.
+ */
+export function expectInstruments(doc: KitEngine, player: Player, came: () => void): { brought: Promise<void>; letGo: () => void } {
+  const brought = bringInstruments(doc, () => {
+    // Before anyone looks at the sounds there are now.
+    player.came()
+    came()
+  })
+  return { brought, letGo: player.expect(brought) }
 }
 
 /** Keeps the engine in recordings with every change of the song, and has the player wait for them; what it answers changes when it got some. */
@@ -48,14 +68,16 @@ export function useInstruments(doc: KitEngine | null, change: number, player: Pl
     let current = true
     const said: ReturnType<typeof toast.loading>[] = []
     const slow = setTimeout(() => void missing(doc).then((kinds) => kinds.length && current && said.push(toast.loading(t('sound.reading'))), () => undefined), PATIENCE)
-    const brought = bringInstruments(doc)
-    player.expect(brought)
+    const quiet = () => {
+      clearTimeout(slow)
+      for (const one of said) toast.dismiss(one)
+    }
+    // Also after another change: that one may have found nothing missing any more.
+    const { brought, letGo } = expectInstruments(doc, player, () => setGot((count) => count + 1))
     void brought
       .then(
-        (some) => {
+        () => {
           told.current = false
-          // Also after another change: that one may have found nothing missing any more.
-          if (some) setGot((count) => count + 1)
         },
         async () => {
           // The engine of a song that was replaced answers no more.
@@ -66,12 +88,11 @@ export function useInstruments(doc: KitEngine | null, change: number, player: Pl
           toast.error(t('sound.notRead'))
         },
       )
-      .finally(() => {
-        clearTimeout(slow)
-        for (const one of said) toast.dismiss(one)
-      })
+      .finally(quiet)
     return () => {
       current = false
+      letGo()
+      quiet()
     }
   }, [change, doc, player, t])
   return got

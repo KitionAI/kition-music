@@ -24,6 +24,8 @@ export function usePlayed(player: Player, doc: KitEngine | null, change: number,
     if (!doc || !song) return
     let current = true
     const known = song
+    // Those that come after this are told of by the next look.
+    const { arrivals } = player
     const made = doc.invoke<Uint8Array>('playPlan').then(
       (plan) => ({ plan, refusal: null }),
       // The engine says why, after the kind of its error.
@@ -35,13 +37,14 @@ export function usePlayed(player: Player, doc: KitEngine | null, change: number,
         const now = new SongTime(JSON.parse(tempos) as [number, number][], known.meters)
         setTold({ doc, time: now })
         player.load(plan, now, known.tracks.map((track) => track.id), known.end, async () => JSON.parse(await doc.invoke<string>('playTail')) as Tail, refusal)
-        player.setSounds(JSON.parse(sounds) as PlayedSound[], (sound, from, frames) => doc.invoke<Uint8Array>('soundPart', sound.recording ?? sound.instrument, from, frames))
+        player.setSounds(JSON.parse(sounds) as PlayedSound[], (sound, from, frames) => doc.invoke<Uint8Array>('soundPart', sound.recording ?? sound.instrument, from, frames), arrivals)
       })
       .catch(() => undefined)
     // What is played right after a change is the song with it.
-    player.expect(loaded.then(() => false))
+    const letGo = player.expect(loaded)
     return () => {
       current = false
+      letGo()
     }
     // `song` is read anew with every change.
   }, [doc, change, player, got]) // eslint-disable-line react-hooks/exhaustive-deps

@@ -93,9 +93,10 @@ export class Player {
   private goOn: (() => void) | null = null
   private sending: Promise<void> | null = null
   /** What is on its way (`expect`); another set for another song. */
-  private coming = new Set<Promise<boolean>>()
-  /** Whether sounds came that `setSounds` was not told of yet. */
-  private behind = false
+  private coming = new Set<Promise<unknown>>()
+  /** How often sounds came (`came`), and up to which time `setSounds` was told of them. */
+  arrivals = 0
+  private known = 0
   /** Whether playing begins once the audio thread has the sounds of the song: without them their first notes would be silent. */
   private waits = false
   /** Where the song is, in samples, at `at` on the audio clock (seconds). */
@@ -191,11 +192,14 @@ export class Player {
     this.send({ plan: bytes, id: this.plans }, [bytes])
   }
 
-  /** The sounds of the song as they are now; each is sent to the audio thread once, and is heard when all of it is there. */
-  setSounds(sounds: readonly PlayedSound[], read: ReadSound | null): void {
+  /**
+   * The sounds of the song as they were at the time `asOf` of `arrivals`; each is sent to the audio thread once, and is
+   * heard when all of it is there.
+   */
+  setSounds(sounds: readonly PlayedSound[], read: ReadSound | null, asOf = this.arrivals): void {
     this.sounds = sounds
     this.read = read
-    this.behind = false
+    this.known = asOf
     this.again(this.unread)
     this.sendSounds()
     this.begin()
@@ -203,26 +207,28 @@ export class Player {
 
   /**
    * Something of the song is on its way, as the recordings of a piano are: what is played before it is
-   * there waits for it. It answers whether sounds came that `setSounds` is still to be told of. When they
-   * cannot be had, the rest is played.
+   * there waits for it, also when it cannot be had, until that is known. The answer lets go of the wait, when
+   * the song needs it no more; what takes its place is expected in the same turn.
    */
-  expect(sounds: Promise<boolean>): void {
+  expect(sounds: Promise<unknown>): () => void {
     const { coming } = this
     coming.add(sounds)
-    void sounds
-      .catch(() => false)
-      .then((some) => {
-        coming.delete(sounds)
-        // Those of another song are nothing to this one.
-        if (coming !== this.coming) return
-        this.behind ||= some
-        this.begin()
-      })
+    const over = () => {
+      // Those of another song are nothing to this one.
+      if (coming.delete(sounds) && coming === this.coming) this.begin()
+    }
+    void sounds.then(over, over)
+    return () => void Promise.resolve().then(over)
+  }
+
+  /** Sounds came that `setSounds` is to be told of: what is not played yet waits for that too. */
+  came(): void {
+    this.arrivals += 1
   }
 
   /** Whether the audio thread has every sound of the song that there is and that it has room for. */
   private get whole(): boolean {
-    return !this.coming.size && !this.behind && !this.sending && this.sounds.every(({ key }) => this.sent.has(key.join()))
+    return !this.coming.size && this.known === this.arrivals && !this.sending && this.sounds.every(({ key }) => this.sent.has(key.join()))
   }
 
   /** Plays, when that was asked for and nothing is waited for. */
@@ -384,11 +390,13 @@ export class Player {
       if (strip >= 0) this.send({ off: [strip, key] })
     }
     this.held.clear()
+    // First, so that nothing that is let go of here starts what was to be played.
+    this.halt(0)
     this.coming = new Set()
-    this.behind = false
     this.setSounds([], null)
     this.setLoop(null)
-    this.halt(0)
+    // What the audio thread has of it is not heard any more, however long the next song takes to be ready there.
+    this.send({ gone: true })
     this.time = null
     this.plan = null
     this.refusal = null

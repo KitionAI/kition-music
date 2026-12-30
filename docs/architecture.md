@@ -189,7 +189,11 @@ AudioWorklet (`web/public/player/worklet.js`).
   blocks of sound, and many at once would make it late. The player keeps it: a plan after an edit names it
   again, and nothing is sent twice.
 - **An edit while it plays is a new plan.** A strip is known by its track, so instruments and effects
-  that did not change go on ringing.
+  that did not change go on ringing. What is played begins once the last plan that was sent is the one that is
+  heard, so nothing of a song that is closed sounds in the next.
+- **What is played waits for its sounds.** The recordings of an instrument are fetched when a song first plays
+  it. Playing begins when the engine and the player have those of the song as it is now, or when it is known
+  that they cannot be had, which takes a minute at most for each file.
 - **A key is heard soon, and the song does not break off.** The sound is computed 5 ms ahead: less, and
   whatever else the computer does is heard as a gap; more, and a key is late.
 - **The picture follows the sound.** The worklet tells where it is on the audio clock, and the page adds

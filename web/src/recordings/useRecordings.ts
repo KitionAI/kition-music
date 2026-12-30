@@ -48,16 +48,20 @@ export function useRecordings(host: HostConnection, doc: KitEngine | null, chang
     if (!assets) return
     let current = true
     const { lacked, all } = assets.sync(named.split(' '))
-    player.expect(lacked)
     const tell = () => current && setRefused(assets.refused)
-    void lacked.then((some) => {
+    const looked = lacked.then((some) => {
       // Also after another change: that one may have found nothing missing any more.
-      if (some) setGot((count) => count + 1)
+      if (some) {
+        player.came()
+        setGot((count) => count + 1)
+      }
       tell()
     })
+    const letGo = player.expect(looked)
     void all.then(tell, () => undefined)
     return () => {
       current = false
+      letGo()
     }
   }, [assets, change, named, player])
 

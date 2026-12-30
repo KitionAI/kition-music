@@ -11,8 +11,9 @@ Changes to Kition Music, newest first. A version is the `version` in `kit.json`.
 - `note.move` puts no note outside its pattern. A section that is duplicated keeps its automation and its
   tempo ramps, and those of the original. A section is always made of whole phrases, also after a change of
   time signature.
-- Playing waits for the sounds of the instruments, goes on through the silence of a one-shot, and stops when
-  another song takes the place of the one that is open.
+- Playing waits for the sounds of the instruments the song has, a minute at most, goes on through the silence of
+  a one-shot, and stops when another song takes the place of the one that is open, of which nothing is heard
+  any more.
 - An export says when the song is too loud for its file, or still sounds where the file ends. A recording that
   is missing and only heard through a send is told before the export, not left out.
 - A song too large to play or to write as MIDI is refused with what to do, and one with very many notes no

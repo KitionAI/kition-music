@@ -138,8 +138,10 @@ preset that changes later changes no song.
   `meta.json` and `content.json`, the state without history. The same song gives the same bytes.
 - **Audio files stay with the host.** The page has its host keep the bytes of a file (`asset.put`), hands
   the engine those it lacks (`missingAssets`, `giveAsset`) and has the host keep what only the song's file
-  brought (`heldAssets`, `assetBytes`). None of this is an edit. Where no host keeps files, the song's file
-  carries them as `assets/<sha256>`. Changes exchanged between copies of a song name a file and do not
+  brought (`heldAssets`, `assetBytes`). None of this is an edit. An agent's file is read (`readRecording`), kept
+  by the host and staged (`stageAsset`) for the command that names it: it takes nothing of the hour and the
+  1 GB a song has before its step runs, and is let go of when the command does not. Where no host keeps files,
+  the song's file carries them as `assets/<sha256>`. Changes exchanged between copies of a song name a file and do not
   hold it: each copy has it from its own host.
 - **The engine holds the file of a deleted recording for an undo.** One a host keeps goes, the oldest first,
   when the 1 GB there is for all files is needed, and is asked for again after the undo (`missingAssets`).

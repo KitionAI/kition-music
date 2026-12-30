@@ -4,7 +4,9 @@ feature: music.recordings
 intent: >-
   The host keeps an audio file that an agent gives by its bytes or its path before the command runs, and
   the command names it, in the open song and in a draft alike. A draft gets the sounds of its song from
-  the host. A host that keeps no files refuses the command.
+  the host. A host that keeps no files refuses the command. A file many steps give is read once. Files take no
+  room before their step runs, so a step that deletes a recording makes room for the next, and a batch that
+  fails at any point leaves the room it found.
 layer: gate
 dimension: function
 source:
@@ -14,6 +16,8 @@ source:
 input: []
 steps:
   - cargo-test: { package: kition-music-kit, test: recordings, filter: an_agents_file_is_read_before_its_command_names_it }
+  - cargo-test: { package: kition-music-kit, filter: a_step_that_deletes_makes_room_for_the_next }
+  - cargo-test: { package: kition-music-kit, filter: a_batch_that_fails_takes_no_room_from_the_next }
   - exec:
       cmd: [node, web/tests/unit.mjs]
 expected:

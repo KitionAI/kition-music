@@ -18,7 +18,8 @@ Changes to Kition Music, newest first. A version is the `version` in `kit.json`.
 - A song too large to play or to write as MIDI is refused with what to do, and one with very many notes no
   longer stops the arrangement.
 - An audio file an agent adds is kept by the host before the command runs, so it is there after a draft is
-  merged; a host that keeps no files refuses it. A draft has the sounds of its song.
+  merged; a host that keeps no files refuses it. A draft has the sounds of its song. Several files in one call
+  are looked at in the order of the steps, and a call that fails takes no room from the next.
 - K turns the letter keys off again. An audio file dropped on a track's name comes in too.
 
 ## 0.2.2026122913

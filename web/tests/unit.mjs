@@ -267,32 +267,66 @@ try {
         return { asset: store.get(`kition-asset:${hash}`) ?? null }
       },
     }
-    /** An engine whose song names `named`: it reads a file as the engine does, and holds what it is given. */
+    /**
+     * An engine whose song names `named`: it reads a file as the engine does, whose bytes are 7, 8 and its letter, and
+     * holds what it is given. A file `x` cannot be read, and `y` cannot be staged.
+     */
     const engineOf = (...named) => {
       const held = new Map()
+      const reads = []
       const does = {
         missingAssets: () => JSON.stringify(named.filter((ref) => !held.has(ref))),
         giveAsset: (ref, bytes) => void held.set(ref, bytes),
-        assetBytes: (ref) => held.get(ref),
-        readRecording: (json) => {
+        readRecording: (json, beside) => {
           const { data, path } = JSON.parse(json)
-          held.set(refOf(data ?? 'c'), Uint8Array.of(7, 8, 9))
-          return JSON.stringify({ ref: refOf(data ?? 'c'), mime: 'audio/flac', ...(path ? { name: path } : {}) })
+          const letter = data ?? path[0]
+          reads.push([letter, beside])
+          if (letter === 'x') throw new Error('unsupported-format')
+          const told = new TextEncoder().encode(JSON.stringify({ ref: refOf(letter), mime: 'audio/flac', ...(path ? { name: path } : {}) }))
+          return Uint8Array.of(7, 8, letter.charCodeAt(0), ...told, told.length, 0, 0, 0)
         },
+        stageAsset: (ref, bytes) => {
+          held.set(ref, bytes)
+          if (ref === refOf('y')) throw new Error('invalid-params')
+        },
+        releaseAsset: (ref) => void held.delete(ref),
       }
-      return { held, invoke: async (method, ...given) => does[method](...given) }
+      return { held, reads, invoke: async (method, ...given) => does[method](...given) }
     }
     const [song, draft] = [engineOf(refOf('a')), engineOf(refOf('a'), refOf('f'))]
     const read = agentSounds(host, () => song)
     const add = { name: 'Rain', data: 'b', mimeType: 'audio/flac' }
 
     const one = await read('recording.add', add, draft)
-    same('the bytes an agent gives are kept', one.files.map(({ bytes, mime }) => [[...bytes], mime]), [[[7, 8, 9], 'audio/flac']])
+    same('the bytes an agent gives are kept', one.files.map(({ bytes, mime }) => [[...bytes], mime]), [[[7, 8, 98], 'audio/flac']])
+    same('its engine has none of them before the host has', [...draft.held.keys()], [refOf('a')])
     same('and its command names them', await one.params([{ asset: refOf('b') }]), { name: 'Rain', asset: { asset: refOf('b') } })
+    same('when the engine has them', [...draft.held.get(refOf('b'))], [7, 8, 98])
     const rename = { command: 'song.set', params: { title: 'Rain' } }
-    const steps = await read('edit.steps', { label: 'Rain', steps: [rename, { command: 'recording.add', params: { name: 'Roof', path: 'roof.flac' } }, { command: 'recording.add', params: add }] }, song)
+    const addOf = (params) => ({ command: 'recording.add', params: { name: 'Roof', ...params } })
+    const named = (asset) => ({ command: 'recording.add', params: { name: 'Roof', asset } })
+    const steps = await read('edit.steps', { label: 'Rain', steps: [rename, addOf({ path: 'roof.flac' }), addOf({ data: 'b', mimeType: 'audio/flac' })] }, song)
     same('so are those of several steps', steps.files.map(({ name }) => name ?? null), ['roof.flac', null])
-    same('each in its own', await steps.params(['c', 'b']), { label: 'Rain', steps: [rename, { command: 'recording.add', params: { name: 'Roof', asset: 'c' } }, { command: 'recording.add', params: { name: 'Rain', asset: 'b' } }] })
+    const [roof, rain] = [{ asset: refOf('r') }, { asset: refOf('b') }]
+    same('each in its own', await steps.params([roof, rain]), { label: 'Rain', steps: [rename, named(roof), named(rain)] })
+
+    // A command that names a file a thousand times has it once, and one with more steps than there may be reads none.
+    const repeat = engineOf()
+    const many = await read('edit.steps', { steps: Array.from({ length: 1_000 }, (_, at) => (at === 1 ? addOf({ path: 'roof again.flac' }) : addOf({ path: 'roof.flac' }))) }, repeat)
+    same('a file that is given again and again is read once for each place it is in, and is there once', [repeat.reads, many.files.length], [[['r', 0], ['r', 3]], 1])
+    const { steps: all } = await many.params([roof])
+    step('and every step names it', all.length === 1_000 && all.every(({ params }) => params.asset === roof && !('path' in params)))
+    same('each file is read with what those before it have', [await read('edit.steps', { steps: ['a', 'b', 'c'].map((data) => addOf({ data })) }, repeat).then(({ files }) => files.length), repeat.reads.slice(2)], [3, [['a', 0], ['b', 3], ['c', 6]]])
+    const before = repeat.reads.length
+    same('no file of too many steps is read', [await read('edit.steps', { steps: Array.from({ length: 1_001 }, () => addOf({ data: 'd' })) }, repeat), repeat.reads.length - before], [null, 0])
+
+    // Whatever fails before the command runs leaves its engine nothing.
+    const failed = engineOf()
+    const refusal = await read('edit.steps', { steps: [addOf({ data: 'a' }), addOf({ data: 'x' })] }, failed).catch((error) => error.message)
+    same('a file that cannot be read', [refusal, failed.held.size], ['unsupported-format', 0])
+    const two = await read('edit.steps', { steps: [addOf({ data: 'a' }), addOf({ data: 'y' })] }, failed)
+    same('a host that does not keep them', failed.held.size, 0)
+    same('an engine that does not take one', [await two.params([{ asset: refOf('a') }, { asset: refOf('y') }]).catch((error) => error.message), failed.held.size], ['invalid-params', 0])
     same('what brings no file is left as it is', [await read('recording.add', { name: 'Rain', asset: refOf('b') }, song), await read('track.add', { name: 'Rain' }, draft)], [null, null])
     same('a draft gets the sounds of its song from the host', [...(draft.held.get(refOf('a')) ?? [])], [1, 2])
     same('and one the host has not is asked for once', asked, ['a', 'f'])

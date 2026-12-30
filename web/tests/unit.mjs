@@ -4,6 +4,7 @@
 // without those that cannot be had; and a sound that comes while the song plays does not stop it. It stops when
 // the song is over and nothing more is to come, as an export does: a recording with a silence in it and an echo
 // are waited for. A song that takes the place of another does not go on playing where that one was.
+// A MIDI file goes into the song it was asked for in, or nowhere.
 // An export says what of the song is not in its file. A file an agent gives is the host's to keep. A bar number
 // and an arrangement take no longer than what can be seen of them.
 import { readFileSync } from 'node:fs'
@@ -202,6 +203,35 @@ try {
     player.play()
     step('nor does it wait for what was on its way to the last one', thread.plays)
     old.resolve(true)
+  }
+
+  // File > Import takes its time: another song may be there when the file is chosen, or when the person has answered.
+  {
+    const { importInto } = await server.ssrLoadModule('/src/recordings/MidiImport.tsx')
+    const file = { name: 'Tune.mid', size: 2, read: async () => Uint8Array.of(1, 2) }
+    /** What is told and added when the song is replaced by another while `during` is waited for; the first try is refused for its tempos. */
+    const brought = async (during) => {
+      const [told, added] = [[], []]
+      let song = 'A'
+      const waits = async (what, answer) => {
+        if (what === during) song = 'B'
+        return answer
+      }
+      const editor = {
+        open: () => song,
+        add: async (params) => {
+          added.push(`${song}${params.tempos === false ? ' without tempos' : ''}`)
+          if (params.tempos !== false) throw new Error('invalid: import it with `tempos: false`')
+          return 'tracks'
+        },
+        askAlone: () => waits('the question', true),
+        tell: (key) => void told.push(key),
+      }
+      return [await importInto(editor, () => waits('the choice', { ...file, read: () => waits('the reading', Uint8Array.of(1, 2)) })), added, told]
+    }
+    same('a MIDI file goes into the song that was open', await brought(null), ['tracks', ['A', 'A without tempos'], []])
+    for (const during of ['the choice', 'the reading']) same(`and into no other that is there after ${during}`, await brought(during), [null, [], ['recording.replaced']])
+    same('nor after the question', await brought('the question'), [null, ['A'], ['recording.replaced']])
   }
 
   // An export of sound comes with a word on what is not in the file.

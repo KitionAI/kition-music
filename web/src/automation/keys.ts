@@ -1,5 +1,6 @@
 /** What gestures make of an automation's keys. The keys stay in the order of their times, so a key keeps its index while it moves. */
 import type { Key } from '../song/model'
+import { FURTHEST, type SongTime } from '../song/time'
 import type { Target } from './targets'
 
 type Keys = readonly Key[]
@@ -40,6 +41,17 @@ export function moved(keys: Keys, chosen: ReadonlySet<number>, by: number, up: n
     return { ...key, time: key.time + along, value }
   })
   return orSame(keys, next)
+}
+
+/** The place in the bar with this number that `at` is at in its own bar; `null` when there is no such bar. */
+export function inBar(time: SongTime, at: number, bar: number): number | null {
+  const start = time.startOf(bar)
+  return time.position(start).bar === bar ? start + at - time.barStart(at) : null
+}
+
+/** Moves the chosen keys so that the one at `from` comes to `to`; `null` when that is no place in a song. */
+export function placed(keys: Keys, chosen: ReadonlySet<number>, from: number, to: number | null, target: Target): Keys | null {
+  return to === null || Math.round(to) > FURTHEST ? null : moved(keys, chosen, Math.round(to) - from, 0, target)
 }
 
 /** `keys` itself when `next` says the same, so that nothing is asked of the engine. */

@@ -493,7 +493,14 @@ try {
   {
     const bars = new SongTime([[0, 120_000]], [{ start: 0, numerator: 4, denominator: 4 }, { start: 8 * QUARTER, numerator: 3, denominator: 4 }])
     same('where a bar starts', [1, 2, 3, 4, 6].map((bar) => bars.startOf(bar) / QUARTER), [0, 4, 8, 11, 17])
-    same('no bar is before the first or after the last', [-5, 0, 1e20, Infinity].map((bar) => bars.startOf(bar) / QUARTER), [0, 0, 65_534, 65_534])
+    same('a bar is looked up among those a song can have', [-5, 0, 1e20, Infinity].map((bar) => bars.startOf(bar) / QUARTER), [0, 0, 65_534, 65_534])
+    // The keys of an automation, the last of them chosen, on the second quarter note of the third bar.
+    const { inBar, placed } = await server.ssrLoadModule('/src/automation/keys.ts')
+    const keys = [0, 9 * QUARTER].map((time) => ({ time, value: 1 }))
+    const last = (at) => placed(keys, new Set([1]), keys[1].time, at, {})?.[1].time ?? null
+    same('a key goes to its place in the bar that is asked for', [2, 4, 21_845].map((bar) => last(inBar(bars, keys[1].time, bar)) / QUARTER), [5, 12, 65_535])
+    same('and stays where it is for a bar no song has', [21_846, 1e20, 0].map((bar) => last(inBar(bars, keys[1].time, bar))), [null, null, null])
+    same('or a beat after the last', [65_536, 65_537].map((beat) => last(beat * QUARTER)), [65_536 * QUARTER, null])
     const many = Array.from({ length: 1_000 }, (_, at) => [at * QUARTER, 60_000 + at * 100])
     const slow = new SongTime(many, [])
     const seconds = many.slice(0, 500).reduce((all, [, thousandths]) => all + 60_000 / thousandths, 0)

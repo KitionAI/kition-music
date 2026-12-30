@@ -3,9 +3,10 @@ id: regressions/issue-arrangement-draws-without-end
 feature: music.editor.arrange
 intent: >-
   The arrangement draws a clip in no more boxes than can be seen of it, however short the pattern is
-  that it repeats and however many notes that has, and a bar number of any size in the automation's
-  fields is a place in the song at once. A small song drew hundreds of millions of notes each time it
-  was opened, and a long bar number was counted bar by bar without end.
+  that it repeats and however many notes that has. A bar number of any size in the automation's fields
+  is looked up at once, and one no song has is refused: the point stays where it is. A small song drew
+  hundreds of millions of notes each time it was opened, and a long bar number was counted bar by bar
+  without end.
 layer: gate
 dimension: function
 source:

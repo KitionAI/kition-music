@@ -293,6 +293,9 @@ await withEditor(
     await does('and a second', () => point(0.85, 0.7), () => points.count(), 2)
     await does('type its bar', () => type(id('music-lane-bar'), '17'), bar, '17')
     await does('type its beat', () => type(id('music-lane-beat'), '1'), async () => (await keys())[1]?.time, 16 * 4 * 10080)
+    await type(id('music-lane-bar'), '20000')
+    const refused = async () => (await kit.locator('.kui-toast').allInnerTexts()).filter((text) => text.includes('at most')).length
+    await says('a bar no song has is told, and moves nothing', async () => [await refused(), await bar(), (await keys())[1]?.time], [1, '17', 16 * 4 * 10080])
     await does('type its value', () => type(id('music-lane-value'), '-40'), async () => (await values())[1], -40)
     await points.first().click()
     await does('the first at bar 13', () => type(id('music-lane-bar'), '13'), bar, '13')

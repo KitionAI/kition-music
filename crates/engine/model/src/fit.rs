@@ -4,7 +4,7 @@
 use std::cmp::Reverse;
 
 use kition_kit::kdm::tick::{MAX_TICKS, Tick};
-use kition_music_kdm::{Beat, MAX_BEATS, MusicMap, Section, root_id, stored_map, types};
+use kition_music_kdm::{Beat, MAX_BEATS, MusicMap, Section, are_phrases, root_id, stored_map, types};
 use serde_json::{Value, json};
 
 use crate::Edit;
@@ -184,8 +184,8 @@ pub fn fit(edit: &mut Edit<'_, '_>, given: Params<'_>) -> Result<Value> {
     for section in model.sections.iter().filter(|section| section.repeats && chosen.as_ref().is_none_or(|ids| ids.contains(&section.id))) {
         let duration = section.duration.units();
         let phrase = section.phrase.map_or(duration, Beat::units);
-        // What is left over would be neither a phrase nor beside the parts.
-        if phrase <= 0 || duration % phrase != 0 {
+        // What is left over would be neither a phrase nor beside the parts, and one that is cut inside a bar no section.
+        if !are_phrases(&model.map, section.start.units(), duration, phrase) {
             return Err(invalid(format!(
                 "the section {:?}, {}, is not made of whole phrases of {}: give it another `phrase` with section.set",
                 section.name,

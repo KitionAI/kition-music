@@ -1,6 +1,6 @@
 //! The song itself, its tempos and meters, and its sections.
 
-use kition_music_kdm::{BEATS_PER_QUARTER, MusicMap, Section, root_id, stored_map, types};
+use kition_music_kdm::{BEATS_PER_QUARTER, MusicMap, Section, are_phrases, root_id, stored_map, types};
 use serde_json::{Value, json};
 
 use crate::params::{Params, Result, invalid, missing, typed};
@@ -99,34 +99,22 @@ pub(crate) fn on_bar_lines(map: &MusicMap, start: i64, end: i64) -> std::result:
     Ok(())
 }
 
-/// Whether every section still lies on bar lines under `map`, and is made of phrases of whole bars.
+/// Whether every section still lies on bar lines under `map`, and so do its phrases.
 pub(crate) fn check_sections(map: &MusicMap, sections: &[Section]) -> std::result::Result<(), String> {
     sections.iter().try_for_each(|section| {
         let (start, duration) = (section.start.units(), section.duration.units());
         on_bar_lines(map, start, start + duration)
             .map_err(|why| format!("would leave the section {:?} off its bar lines ({why}): move or delete the section first", section.name))?;
         let Some(phrase) = section.phrase.map(kition_music_kdm::Beat::units) else { return Ok(()) };
-        let bar = bar_at(map, start);
-        if are_phrases(bar, duration, phrase) {
+        if are_phrases(map, start, duration, phrase) {
             return Ok(());
         }
         Err(format!(
-            "would leave the section {:?} with phrases of {}, which are not whole bars of {}: give it another `phrase`, or null for none, with section.set first",
+            "would leave the section {:?} with phrases of {} that do not all end on bar lines: give it another `phrase`, or null for none, with section.set first",
             section.name,
-            quarters(phrase),
-            quarters(bar)
+            quarters(phrase)
         ))
     })
-}
-
-/// How long a bar is at a place.
-fn bar_at(map: &MusicMap, start: i64) -> i64 {
-    kition_music_kdm::Beat::new(start).map_or(1, |beat| timeline::meter_at(map, beat).bar())
-}
-
-/// Whether `duration` is made of phrases of whole bars.
-fn are_phrases(bar: i64, duration: i64, phrase: i64) -> bool {
-    phrase > 0 && phrase % bar == 0 && phrase <= duration && duration % phrase == 0
 }
 
 pub(crate) fn bar_line_before(map: &MusicMap, at: i64) -> i64 {
@@ -158,16 +146,10 @@ fn check_place(edit: &Edit<'_, '_>, own: Option<&Section>, start: i64, end: i64)
 }
 
 fn check_phrase(given: Params<'_>, map: &MusicMap, start: i64, duration: i64, phrase: i64) -> Result<()> {
-    let bar = bar_at(map, start);
-    if !are_phrases(bar, duration, phrase) {
+    if !are_phrases(map, start, duration, phrase) {
         return Err(given.wrong(
             "phrase",
-            format!(
-                "is {}: it is whole bars ({} each), and the section, {}, is made of whole phrases",
-                quarters(phrase),
-                quarters(bar),
-                quarters(duration)
-            ),
+            format!("is {}: each phrase ends on a bar line, and the section, {}, is made of whole ones", quarters(phrase), quarters(duration)),
         ));
     }
     Ok(())

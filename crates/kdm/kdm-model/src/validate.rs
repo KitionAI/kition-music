@@ -346,9 +346,8 @@ impl Repair<'_, '_> {
         for id in self.tx.list_items(&root_id(), "sections")? {
             let Some(length) = self.get(&id, "phrase").as_i64() else { continue };
             let (start, duration) = (beat(&self.get(&id, "start")), beat(&self.get(&id, "duration")));
-            let bar = map.meter_at_units(start).bar();
-            if length <= 0 || length % bar != 0 || duration % length != 0 {
-                self.set(&id, "phrase", json!(phrase_near(duration, bar, length)))?;
+            if !are_phrases(map, start, duration, length) {
+                self.set(&id, "phrase", json!(phrase_near(map, start, duration, length)))?;
             }
         }
         Ok(())
@@ -498,12 +497,32 @@ pub fn find_circle(into: &BTreeMap<ObjectId, Vec<ObjectId>>) -> Option<Vec<Objec
     None
 }
 
-/// The phrase of whole bars nearest to `length` that `duration` is a whole number of; of two as near, the shorter.
-/// `None` when a section that long is not made of such bars.
-fn phrase_near(duration: i64, bar: i64, length: i64) -> Option<i64> {
-    let bars = Some(duration / bar).filter(|bars| *bars > 0 && duration % bar == 0)?;
-    let parts = (1..).take_while(|part| part * part <= bars).filter(|part| bars % part == 0);
-    let phrases = parts.flat_map(|part| [part * bar, bars / part * bar]);
+/// Whether a section is made of whole phrases: each of them ends on a bar line of `map`, whatever bars it has.
+pub fn are_phrases(map: &MusicMap, start: i64, duration: i64, phrase: i64) -> bool {
+    if phrase <= 0 || duration <= 0 || duration % phrase != 0 {
+        return false;
+    }
+    let mut meters = map.meters.iter().peekable();
+    let mut meter = map.meter_at_units(start);
+    (1..=duration / phrase).all(|nth| {
+        let end = start + nth * phrase;
+        while let Some(next) = meters.next_if(|next| next.start.units() <= end) {
+            meter = *next;
+        }
+        (end - meter.start.units()) % meter.bar() == 0
+    })
+}
+
+/// The phrase nearest to `length` that a section is made of; of two as near, the shorter. `None` when it does not end
+/// on a bar line itself.
+fn phrase_near(map: &MusicMap, start: i64, duration: i64, length: i64) -> Option<i64> {
+    let changes = map.meters.iter().skip(1).map(|next| next.start.units()).chain([i64::MAX]);
+    let lines = map.meters.iter().zip(changes).flat_map(|(meter, change)| {
+        let (from, bar) = (meter.start.units(), meter.bar());
+        let first = from + (start - from).max(0) / bar * bar;
+        (first..change.min(start + duration + 1)).step_by(usize::try_from(bar).unwrap_or(1))
+    });
+    let phrases = lines.map(|line| line - start).filter(|phrase| are_phrases(map, start, duration, *phrase));
     phrases.min_by_key(|phrase| (phrase.abs_diff(length), *phrase))
 }
 

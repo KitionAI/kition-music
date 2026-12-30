@@ -4,6 +4,8 @@ Changes to Kition Music, newest first. A version is the `version` in `kit.json`.
 
 ## Unreleased
 
+## 0.2.2026123007
+
 - File > Import… asks for a MIDI file and brings it in, and a `.mid` file can be dropped on the editor. One
   whose tempos or time signatures cannot be a song's can come in with its notes alone.
 - The steps of a long tempo ramp come back from a MIDI file as a ramp, where a ramp sounds as they do; other

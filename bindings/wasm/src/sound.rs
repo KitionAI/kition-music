@@ -382,9 +382,12 @@ impl WavJob {
     }
 }
 
+/// Files by their names, and what of the song is not in them, in words.
+type Made = (Vec<(String, Vec<u8>)>, Vec<String>);
+
 impl MusicDocument {
-    /// The song's WAV files, rendered to the end, and what is not in them.
-    fn wav_files_and_lost(&self, params: &Value) -> Result<(Vec<(String, Vec<u8>)>, Vec<String>), String> {
+    /// The song's WAV files, rendered to the end.
+    fn wav_files_and_lost(&self, params: &Value) -> Result<Made, String> {
         let mut job = WavJob::new(self, None, params)?;
         while !job.step()? {}
         Ok((job.made, job.lost.told(job.depth)))

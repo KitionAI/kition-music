@@ -241,23 +241,21 @@ fn allowance(milli_bpm: f64) -> f64 {
     1.5 + milli_bpm * milli_bpm / 60e9
 }
 
-/// How many tempos after the first are, with it, the steps of one ramp, and how much each step is faster.
+/// How many tempos, the first and those after it, are the steps of one ramp, and how much each step is faster.
 fn on_a_line(steps: &[Tempo]) -> (usize, f64) {
     let Some(first) = steps.first() else { return (0, 0.0) };
-    let from = f64::from(first.milli_bpm);
     let (mut count, mut slope) = (0, 0.0);
     // The slopes with which all steps so far are near enough to the line.
     let (mut least, mut most) = (f64::NEG_INFINITY, f64::INFINITY);
-    for (before, step) in steps.iter().zip(steps.iter().skip(1)) {
-        let after = step.start.units() - first.start.units();
-        if after % RAMP_STEP != 0 {
-            break;
-        }
-        let nth = (after / RAMP_STEP) as f64;
-        // The one before holds until this one: a step that sounds as the one before is not in the file.
-        for (nth, tempo) in [(nth - 1.0, before), (nth, step)] {
+    for (step, next) in steps.iter().zip(steps.iter().skip(1)) {
+        let [from, to] = [step, next].map(|tempo| tempo.start.units() - first.start.units());
+        let value = f64::from(step.milli_bpm);
+        let (tempo, far) = (value - f64::from(first.milli_bpm), allowance(value));
+        // One that holds for more than a step is that of the steps after it too, as one that sounds as the one before
+        // is not in the file. Each has the tempo of its middle, and the last of a ramp may be a short one.
+        for step in [from, (to - 1) / RAMP_STEP * RAMP_STEP] {
+            let nth = (step + (step + RAMP_STEP).min(to) - RAMP_STEP) as f64 / (2 * RAMP_STEP) as f64;
             if nth > 0.0 {
-                let (tempo, far) = (f64::from(tempo.milli_bpm) - from, allowance(f64::from(tempo.milli_bpm)));
                 (least, most) = (least.max((tempo - far) / nth), most.min((tempo + far) / nth));
             }
         }
@@ -265,44 +263,60 @@ fn on_a_line(steps: &[Tempo]) -> (usize, f64) {
             break;
         }
         (count, slope) = (count + 1, f64::midpoint(least, most));
+        if to % RAMP_STEP != 0 {
+            break;
+        }
     }
     (count, slope)
 }
 
+/// Whether a ramp from `ramp` to the tempo `next` sounds as `steps` do up to there, within what is lost by rounding:
+/// that of the steps in the file, and that of its two ends.
+fn sounds_as(ramp: Tempo, next: Tempo, steps: &[Tempo]) -> bool {
+    let from = ramp.start.units();
+    let Ok(end) = Beat::new(next.start.units() - from) else { return false };
+    let tempos = vec![Tempo { start: Beat::ZERO, ..ramp }, Tempo { start: end, ramp: false, ..next }];
+    let mut own = steps.iter().peekable();
+    let mut now = ramp;
+    let played = tempo_steps(&MusicMap { tempos, ..MusicMap::default() });
+    let mut before_end = played.into_iter().filter(|(at, _)| *at < end.units()).peekable();
+    before_end.peek().is_some()
+        && before_end.all(|(at, milli_bpm)| {
+            while let Some(step) = own.next_if(|step| step.start.units() - from <= at) {
+                now = *step;
+            }
+            f64::from(milli_bpm.abs_diff(now.milli_bpm)) <= allowance(f64::from(now.milli_bpm)) + 0.5
+        })
+}
+
 /// The tempos of a file with its ramps as such. A file has none, only the steps they sound in, which are more
-/// than a song has tempos where a ramp goes on for long. Every step sounds as it did, within [`allowance`].
+/// than a song has tempos where a ramp goes on for long. Steps that no ramp sounds as stay what they are.
 fn with_ramps(steps: &[Tempo]) -> Vec<Tempo> {
-    /// Fewer steps than these stay what they are.
+    /// Fewer steps than these are none.
     const LEAST: usize = 4;
-    let tempo = |start: Beat, milli_bpm: f64, ramp: bool| Tempo { start, milli_bpm: milli_bpm.round().clamp(20_000.0, 400_000.0) as u32, ramp };
-    let mut out: Vec<Tempo> = Vec::new();
-    // What the ramp before has come to at its end.
-    let mut reached: Option<f64> = None;
-    let mut put = |start: Beat, milli_bpm: f64, goal: Option<f64>| {
-        if let Some(reached) = reached.filter(|reached| (reached - milli_bpm).abs() > 2.0 * allowance(milli_bpm)) {
-            // It goes to another tempo than the one that follows.
-            out.extend(Beat::new(start.units() - 1).ok().map(|end| tempo(end, reached, false)));
-        }
-        out.push(tempo(start, milli_bpm, goal.is_some()));
-        reached = goal;
-    };
+    let mut parts = Vec::new();
     let mut rest = steps;
-    while let Some(first) = rest.first() {
+    while !rest.is_empty() {
         let (count, slope) = on_a_line(rest);
-        let value = |tempo: &Tempo| f64::from(tempo.milli_bpm);
-        let (last, next) = (rest.get(count).unwrap_or(first), rest.get(count + 1));
-        let long = next.map_or(i64::MAX, |next| next.start.units() - last.start.units());
-        // The last of them is a step as well, up to what follows, or where the ramp has come to and stays.
-        let (used, goal) =
-            if long <= RAMP_STEP { (count + 1, value(last) + slope / 2.0 * (long as f64 / RAMP_STEP as f64)) } else { (count, value(last)) };
-        if used < LEAST {
-            put(first.start, value(first), None);
-            rest = rest.get(1..).unwrap_or_default();
-        } else {
-            put(first.start, value(first) - slope / 2.0, Some(goal));
-            rest = rest.get(used..).unwrap_or_default();
-        }
+        let (own, after) = rest.split_at(if count < LEAST { 1 } else { count });
+        parts.push((own, slope));
+        rest = after;
     }
+    // From the last to the first, as a ramp goes to the tempo that follows it.
+    let mut out: Vec<Tempo> = Vec::new();
+    for (own, slope) in parts.into_iter().rev() {
+        let ramp = own.first().map(|first| Tempo { milli_bpm: (f64::from(first.milli_bpm) - slope / 2.0).round() as u32, ramp: true, ..*first });
+        // The last of them may be what the ramp has come to, which is hardly beside the line of a slow one.
+        let goes = |count: usize| {
+            let (steps, held) = own.split_at(count);
+            let next = held.first().or(out.last());
+            count >= LEAST && ramp.zip(next).is_some_and(|(ramp, next)| sounds_as(ramp, *next, steps))
+        };
+        let count = [own.len(), own.len() - 1].into_iter().find(|count| goes(*count)).unwrap_or(0);
+        out.extend(own.iter().skip(count).rev());
+        out.extend(ramp.filter(|_| count > 0));
+    }
+    out.reverse();
     out
 }
 

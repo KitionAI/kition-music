@@ -314,6 +314,31 @@ fn a_long_ramp_comes_back_from_a_midi_file() {
     }
 }
 
+/// Steps are read as a ramp only where a ramp sounds as they do. Others stay, beside one that is read as such; where
+/// that leaves more than a song has, they are refused.
+#[test]
+fn steps_no_ramp_sounds_as_stay() {
+    let sixteenth = QUARTER / 4;
+    // Five on a line, the last of which holds: a ramp to it would not be in the middle of a step where they are.
+    let mut tempos: Vec<Value> = (0..5).map(|at| json!({ "start": at * sixteenth, "bpm": 60 + 30 * at })).collect();
+    tempos.push(json!({ "start": 8 * BAR, "bpm": 180, "ramp": true }));
+    tempos.push(json!({ "start": 80 * BAR, "bpm": 60 }));
+    let mut bench = Bench::new();
+    bench.run("song.setTempo", json!({ "tempos": tempos }));
+    let song = MidiSong::read(&midi::export(&bench.model).unwrap().write()).unwrap();
+    assert!(song.tempos.len() > 1_000, "{}", song.tempos.len());
+    let mut other = empty();
+    import(&mut other, &song, None).unwrap();
+    assert_eq!(other.state.get(&kition_music_kdm::root_id(), "map").unwrap()["tempos"], json!(tempos));
+
+    // A long line that ends beside another tempo than it goes to.
+    let mut song = file(&[(0, 100)]);
+    song.tempos = (0..1_100).map(|at| ((at * sixteenth) as u64, (60e6 / (60.0 + at as f64 / 10.0)).round() as u32)).collect();
+    song.tempos.push(((1_100 * sixteenth) as u64, 1_000_000));
+    let refused = import(&mut empty(), &song, None).unwrap_err();
+    assert!(refused.contains("more than 1000 tempos"), "{refused}");
+}
+
 /// One limit for what is brought in and for what is edited; a song that has more than that is still changed.
 #[test]
 fn a_song_has_at_most_so_many_tempos() {

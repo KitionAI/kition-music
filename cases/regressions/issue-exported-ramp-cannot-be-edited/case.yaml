@@ -16,6 +16,7 @@ input: []
 steps:
   - cargo-test: { package: kition-music-model, test: play, filter: a_long_ramp_comes_back_from_a_midi_file }
   - cargo-test: { package: kition-music-model, test: play, filter: a_song_has_at_most_so_many_tempos }
+  - cargo-test: { package: kition-music-model, test: play, filter: steps_no_ramp_sounds_as_stay }
 expected:
   - { actual: "out:cargo-test", compare: exit, value: 0 }
 since: "2026-12-28"

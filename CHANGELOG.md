@@ -6,8 +6,8 @@ Changes to Kition Music, newest first. A version is the `version` in `kit.json`.
 
 - File > Import… asks for a MIDI file and brings it in, and a `.mid` file can be dropped on the editor. One
   whose tempos or time signatures cannot be a song's can come in with its notes alone.
-- A tempo ramp comes back from a MIDI file as a ramp, and a song with more than 1,000 tempos can
-  still be edited down to that many.
+- The steps of a long tempo ramp come back from a MIDI file as a ramp, where a ramp sounds as they do; other
+  tempos stay as they are. A song with more than 1,000 tempos can still be edited down to that many.
 - `note.move` puts no note outside its pattern. A section that is duplicated keeps its automation and its
   tempo ramps, and those of the original. A section is always made of whole phrases, also after a change of
   time signature.

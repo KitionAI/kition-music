@@ -216,6 +216,26 @@ fn solo_is_heard_alone_with_what_it_plays_into() {
     assert_eq!(heard(&bench), ["master", "room"]);
 }
 
+/// Whether a track is heard is told in a moment, however often it is sent to a submix that is solo.
+#[test]
+fn many_sends_are_followed_in_a_moment() {
+    let mut state = song();
+    write(&mut state, |tx| {
+        for at in 0..100_000 {
+            let send = id(&format!("send{at}"));
+            tx.create_with_id("Send", &send, kition_music_kdm::fields(json!({ "submix": "room", "level": -96 }))).unwrap();
+            tx.list_insert(&id("lead"), "sends", at, &send).unwrap();
+        }
+        tx.set(&id("room"), "solo", json!(true)).unwrap();
+    });
+    let bench = Bench::on(state);
+    let start = std::time::Instant::now();
+    let heard = play::heard_at_all(&bench.model);
+    let took = start.elapsed();
+    assert_eq!(heard.values().filter(|heard| **heard).count(), 4, "{heard:?}");
+    assert!(took.as_secs() < 2, "{took:?}");
+}
+
 /// A song exported and read back into an empty one plays the same notes at the same times.
 #[test]
 fn a_song_survives_a_midi_file() {

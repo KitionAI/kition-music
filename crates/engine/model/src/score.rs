@@ -53,27 +53,45 @@ pub(crate) fn routes(model: &SongModel) -> Graph {
     Graph { strips: strips.collect(), master: places.of(model.master().map(|master| &master.id)).unwrap_or_default() }
 }
 
+/// Which of the strips can be got to from those of `from`, where `next` says of each what comes after it.
+pub(crate) fn reached(from: Vec<usize>, next: &[Vec<usize>]) -> Vec<bool> {
+    let (mut reached, mut waiting) = (vec![false; next.len()], from);
+    while let Some(at) = waiting.pop() {
+        if let Some(is_new) = reached.get_mut(at).filter(|reached| !**reached) {
+            *is_new = true;
+            waiting.extend(next.get(at).into_iter().flatten());
+        }
+    }
+    reached
+}
+
 /// The ways out of each track that are open, by the strip each goes to and whether it is taken before the
-/// fader, and which strip is the master.
+/// fader, and which strip is the master. They are those the mix opens, which says of a strip whether its output is
+/// open (`Graph::heard`) and nothing of its sends: when some are solo, all ways out of those and of what they feed,
+/// and of the others those that lead to one that is solo.
 pub(crate) fn open_ways(model: &SongModel) -> (Vec<Vec<(usize, bool)>>, usize) {
     let Graph { strips, master } = routes(model);
-    // The mix says of a strip whether its output is open. To have it say so of a send, that is a strip of its
-    // own on the way.
-    let (mut asked, count) = (strips.clone(), strips.len());
-    let mut between = Vec::new();
-    for send in asked.iter_mut().flat_map(|strip| &mut strip.sends) {
-        let to = std::mem::replace(&mut send.to, count + between.len());
-        between.push(Strip { output: Some(to), ..Strip::default() });
-    }
-    asked.extend(between);
-    let mut outputs = Graph { strips: asked, master }.heard();
-    let mut sends = outputs.split_off(count.min(outputs.len())).into_iter();
-    let ways = strips.iter().zip(outputs).enumerate().map(|(at, (strip, is_open))| {
-        let output = (is_open && at != master).then(|| (strip.output.unwrap_or(master), false));
-        let sent = strip.sends.iter().filter(|_| sends.next() == Some(true)).map(|send| (send.to, send.pre_fader));
-        output.into_iter().chain(sent).collect()
+    let ways = strips.iter().enumerate().map(|(at, strip)| {
+        let output = (at != master).then(|| (strip.output.unwrap_or(master), false));
+        output.into_iter().chain(strip.sends.iter().map(|send| (send.to, send.pre_fader))).collect()
     });
-    (ways.collect(), master)
+    let mut ways: Vec<Vec<(usize, bool)>> = ways.collect();
+    let solo: Vec<usize> = strips.iter().enumerate().filter(|(at, strip)| strip.solo && *at != master).map(|(at, _)| at).collect();
+    if solo.is_empty() {
+        return (ways, master);
+    }
+    let feeds: Vec<Vec<usize>> = ways.iter().map(|ways| ways.iter().map(|(to, _)| *to).collect()).collect();
+    let mut fed_by = vec![Vec::new(); feeds.len()];
+    for (from, feeds) in feeds.iter().enumerate() {
+        for to in feeds {
+            fed_by.get_mut(*to).into_iter().for_each(|fed_by| fed_by.push(from));
+        }
+    }
+    let (fed, feeding) = (reached(solo.clone(), &feeds), reached(solo, &fed_by));
+    for (ways, _) in ways.iter_mut().zip(fed).filter(|(_, is_fed)| !is_fed) {
+        ways.retain(|(to, _)| feeding.get(*to) == Some(&true));
+    }
+    (ways, master)
 }
 
 /// What is still to come of a song after its end that a silence there does not tell, in samples.

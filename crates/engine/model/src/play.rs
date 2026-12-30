@@ -164,14 +164,7 @@ pub fn heard_at_all(model: &SongModel) -> BTreeMap<&ObjectId, bool> {
             }
         }
     }
-    let mut reaches = vec![false; into.len()];
-    let mut waiting = vec![master];
-    while let Some(at) = waiting.pop() {
-        if let Some(reached) = reaches.get_mut(at).filter(|reached| !**reached) {
-            *reached = true;
-            waiting.extend(into.get(at).into_iter().flatten());
-        }
-    }
+    let reaches = crate::score::reached(vec![master], &into);
     let own = heard(model);
     model.tracks.iter().zip(reaches).map(|(track, reached)| (&track.id, reached || own.get(&track.id) == Some(&true))).collect()
 }

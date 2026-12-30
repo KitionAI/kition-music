@@ -17,6 +17,7 @@ steps:
   - cargo-test: { package: kition-music-model, test: score, filter: automations_across_a_long_ramp_are_bounded }
   - cargo-test: { package: kition-music-model, test: play, filter: a_file_has_no_more_notes_than_a_song_plays }
   - cargo-test: { package: kition-music-model, test: commands, filter: all_clips_of_a_song_move_in_a_moment }
+  - cargo-test: { package: kition-music-model, test: play, filter: many_sends_are_followed_in_a_moment }
 expected:
   - { actual: "out:cargo-test", compare: exit, value: 0 }
 since: "2026-12-28"

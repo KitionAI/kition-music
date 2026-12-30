@@ -10,6 +10,7 @@ use kition_kit::kdm::ObjectId;
 use kition_kit::kdm::music_map::Timing;
 use kition_kit::kdm::tick::{MAX_TICKS, TICKS_PER_SECOND};
 use kition_kit::session::KitError;
+use kition_media_audio_dsp::ParamSpec;
 use kition_media_music::mixer::{Curve, Graph, Insert, Key as Point, Lane, MAX_MEMORY, Mixer, SILENCE_DB, Send, Strip};
 use kition_media_music::{MAX_HELD, Part, PartNote, Score, Take};
 use kition_music_kdm::{Automation, BEATS_PER_QUARTER, Beat, Clip, Key, Recording, SongModel, Track, TrackKind};
@@ -103,7 +104,54 @@ pub struct Tail {
     pub echo: u64,
 }
 
-/// What a player waits for when the song is over, as an export does. `score` is that of the song.
+/// A parameter of an instrument over a song.
+struct Course {
+    lane: Lane,
+    spec: &'static ParamSpec,
+    /// No less than the least and no more than the most it is on the way to each key and from there on.
+    later: Vec<(f32, f32)>,
+}
+
+impl Course {
+    fn of(part: &Part, sound: &Sound, id: &str) -> Option<Course> {
+        let spec = sound.param(id)?;
+        let lane = part.params.iter().find(|(own, _)| own == id).map_or_else(|| Lane::fixed(spec.default), |(_, lane)| lane.clone());
+        let mut before: Option<&Point> = None;
+        let ways = lane.keys.iter().map(|key| {
+            let from = before.replace(key);
+            // A curve may go beyond the keys it is between, up to its handles.
+            let handles = match from.map(|from| (from.value, from.curve)) {
+                Some((from, Curve::Bezier([_, first, _, second]))) => [first, second].map(|part| from + (key.value - from) * part),
+                _ => [key.value; 2],
+            };
+            let [least, most] = [f32::min, f32::max].map(|which| spec.sanitize(handles.into_iter().fold(key.value, which)));
+            (least, most)
+        });
+        let mut later: Vec<(f32, f32)> = ways.collect();
+        let (mut least, mut most) = (f32::INFINITY, f32::NEG_INFINITY);
+        for way in later.iter_mut().rev() {
+            (least, most) = (least.min(way.0), most.max(way.1));
+            *way = (least, most);
+        }
+        Some(Course { lane, spec, later })
+    }
+
+    /// What it is at `sample`, as it is played: within its limits.
+    fn at(&self, sample: u64) -> f32 {
+        self.spec.sanitize(self.lane.at(sample))
+    }
+
+    /// The least and the most it is from `sample` on.
+    fn after(&self, sample: u64) -> (f32, f32) {
+        let now = self.at(sample);
+        let next = self.lane.keys.partition_point(|key| key.at <= sample);
+        self.later.get(next).map_or((now, now), |(least, most)| (least.min(now), most.max(now)))
+    }
+}
+
+/// What a player waits for when the song is over, as an export does. `score` is that of the song. `rings` is no less
+/// than what the samplers play, and may be more: a note counts as slow as a `root` or `tune` that moves gets after it
+/// started, and to its end though it is cut off for want of voices or faded out before.
 #[must_use]
 pub fn tail(model: &SongModel, score: &Score) -> Tail {
     let heard = heard_at_all(model);
@@ -113,22 +161,19 @@ pub fn tail(model: &SongModel, score: &Score) -> Tail {
         let Some(instrument) = track.and_then(|track| track.instrument.as_ref()) else { continue };
         let Some(recording) = instrument.recording.as_ref().and_then(|id| model.recording(id)) else { continue };
         let Some(sound) = find(Family::Instrument, &instrument.kind) else { continue };
-        // The lowest and the highest a parameter gets.
-        let range = |id: &str| {
-            let own = part.params.iter().find(|(own, _)| own == id).map(|(_, lane)| lane);
-            let set = sound.params.iter().find(|param| param.id == id).map_or(0.0, |param| param.default);
-            let values = own.into_iter().flat_map(|lane| lane.keys.iter().map(|key| key.value));
-            let first = own.map_or(set, |lane| lane.keys.first().map_or(lane.value, |key| key.value));
-            values.fold((first, first), |(low, high), value| (low.min(value), high.max(value)))
-        };
-        if range("oneShot").1 < 0.5 {
-            continue;
+        let courses = ["root", "tune", "start", "oneShot"].map(|id| Course::of(part, &sound, id));
+        let [Some(root), Some(tune), Some(start), Some(one_shot)] = courses else { continue };
+        let rate = f64::from(score.sample_rate);
+        let frames = recording.duration.ticks() as f64 / TICKS_PER_SECOND as f64 * rate;
+        for note in &part.notes {
+            // As a note is played: these two stay as they are when it starts, and its pitch goes along with the others.
+            let left = frames - (f64::from(start.at(note.start)) * 0.001 * rate).round();
+            if one_shot.at(note.start) < 0.5 || left <= 0.0 {
+                continue;
+            }
+            let slowest = f64::from(note.pitch - root.after(note.start).1 + tune.after(note.start).0);
+            rings = rings.max(note.start + (left * (-slowest / 12.0).exp2()).ceil() as u64);
         }
-        let frames = recording.duration.ticks() as f64 / TICKS_PER_SECOND as f64 * f64::from(score.sample_rate);
-        // At its slowest, from its beginning on.
-        let down = f64::from(range("root").1 - range("tune").0);
-        let over = part.notes.iter().map(|note| note.start + (frames * ((down - f64::from(note.pitch)) / 12.0).exp2()).ceil() as u64);
-        rings = over.max().map_or(rings, |over| rings.max(over));
     }
     // Only what leaves such a silence is made, not all the effects of the song.
     let mut mix = score.mix.clone();

@@ -730,7 +730,8 @@ fn the_player_waits_as_an_export_does() {
     let own = noise(RATE * 3);
     let recording = run(&mut doc, "recording.add", json!({ "name": "Rain", "data": STANDARD.encode(wav(48_000, 2, &own)) }))["id"].clone();
     let sampler = json!({ "kind": "sampler", "preset": "oneShot", "recording": recording, "params": { "root": 60 } });
-    let track = run(&mut doc, "track.add", json!({ "name": "Rain", "instrument": sampler }))["id"].clone();
+    let made = run(&mut doc, "track.add", json!({ "name": "Rain", "instrument": sampler }));
+    let (track, instrument) = (made["id"].clone(), made["instrument"].clone());
     let notes = json!([{ "start": QUARTER, "duration": QUARTER / 4, "pitch": 60 }]);
     let pattern = run(&mut doc, "pattern.add", json!({ "name": "One", "duration": BAR, "notes": notes }));
     run(&mut doc, "clip.add", json!({ "track": track, "pattern": pattern["id"], "start": 0 }));
@@ -739,6 +740,24 @@ fn the_player_waits_as_an_export_does() {
     assert_eq!(tail(&doc), (second / 2 + 3 * second, 0));
     run(&mut doc, "note.set", json!({ "notes": [{ "id": pattern["notes"][0], "pitch": 48 }] }));
     assert_eq!(tail(&doc), (second / 2 + 6 * second, 0), "an octave lower it takes twice as long");
+    run(&mut doc, "note.set", json!({ "notes": [{ "id": pattern["notes"][0], "pitch": 36 }] }));
+    run(&mut doc, "instrument.set", json!({ "id": track, "params": { "start": 2_900 } }));
+    assert_eq!(tail(&doc), (second / 2 + 4 * second / 10, 0), "of a recording that begins late only the end is played");
+    run(&mut doc, "instrument.set", json!({ "id": track, "params": { "start": 3_100 } }));
+    assert_eq!(tail(&doc), (0, 0), "and nothing from behind its end");
+    run(&mut doc, "instrument.set", json!({ "id": track, "params": { "start": 0 } }));
+    run(&mut doc, "note.set", json!({ "notes": [{ "id": pattern["notes"][0], "pitch": 60 }] }));
+    // As it is tuned while the note sounds, not before.
+    for (at, rings) in [(QUARTER / 2, 3), (4 * QUARTER, 6)] {
+        let keys = json!([{ "time": 0, "value": -12, "easing": "hold" }, { "time": at, "value": 0 }]);
+        run(&mut doc, "automation.set", json!({ "id": instrument, "param": "tune", "keys": keys }));
+        assert_eq!(tail(&doc), (second / 2 + rings * second, 0), "tuned until {at}");
+    }
+    // A curve that goes below both its keys, to 12 semitones down or nearly: no less is waited for.
+    let keys = json!([{ "time": 0, "value": 0, "easing": [0.5, -6, 0.5, -6] }, { "time": 4 * QUARTER, "value": 6 }]);
+    run(&mut doc, "automation.set", json!({ "id": instrument, "param": "tune", "keys": keys }));
+    assert_eq!(tail(&doc), (second / 2 + 6 * second, 0), "tuned by a curve, within the limits of the parameter");
+    run(&mut doc, "automation.set", json!({ "id": instrument, "param": "tune", "keys": [] }));
     run(&mut doc, "track.set", json!({ "id": track, "muted": true }));
     assert_eq!(tail(&doc), (0, 0), "nobody hears it");
     run(&mut doc, "track.set", json!({ "id": track, "muted": false }));

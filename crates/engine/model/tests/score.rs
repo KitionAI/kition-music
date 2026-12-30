@@ -348,3 +348,20 @@ fn automations_across_a_long_ramp_are_bounded() {
     let refused = swell("track:master", "pan").unwrap_err().to_string();
     assert!(refused.contains("automations") && refused.contains("2000000 points") && refused.contains("shorten the ramps"), "{refused}");
 }
+
+/// A curve has a point every sixteenth note, where a ramp has its steps too: each is counted once, so four of them
+/// across the longest ramp there is are played.
+#[test]
+fn a_point_of_a_curve_on_a_step_is_one() {
+    let end = 65_535 * QUARTER;
+    let mut bench = Bench::new();
+    bench.run("song.setTempo", json!({ "tempos": [{ "start": 0, "bpm": 240, "ramp": true }, { "start": end, "bpm": 360 }] }));
+    let lanes = [("lead", "volume"), ("lead", "pan"), ("bass", "volume"), ("bass", "pan")];
+    for (track, param) in lanes {
+        let keys = json!([{ "time": 0, "value": -1, "easing": [0.4, 0, 0.6, 1] }, { "time": end, "value": 0.5 }]);
+        bench.run("automation.set", json!({ "id": format!("track:{track}"), "param": param, "keys": keys }));
+    }
+    let score = score(&bench.model, 48_000).unwrap();
+    let counts = [0, 1].map(|strip: usize| [&score.mix.strips[strip].volume_db, &score.mix.strips[strip].pan].map(|lane| lane.keys.len()));
+    assert_eq!(counts, [[4 * 65_535 + 1; 2]; 2]);
+}

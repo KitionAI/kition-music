@@ -507,6 +507,9 @@ struct Time {
 /// automation across a long tempo ramp has a point for each of its steps.
 const MAX_POINTS: usize = 2_000_000;
 
+/// A curve that a tempo change cuts has a point this often, and one where the tempo changes between two of them.
+const SIXTEENTH: i64 = BEATS_PER_QUARTER / 4;
+
 impl Time {
     /// Counts so many points more; whether there is room for them.
     fn has_room(&self, more: usize) -> bool {
@@ -547,7 +550,7 @@ impl Time {
     }
 
     /// An automation over samples. A line over beats bends where the tempo changes, so it gets a point
-    /// at each change; a curve that a change cuts is drawn by a point every 16th note.
+    /// at each change; a curve that a change cuts is drawn by one every 16th note as well. Where the two meet is one.
     fn lane(&self, value: f64, keys: &[Key]) -> Lane {
         if !self.has_room(keys.len()) {
             return Lane::fixed(value as f32);
@@ -573,16 +576,14 @@ impl Time {
                 put(start, key.value, bezier.map_or(Curve::Line, Curve::Bezier));
                 continue;
             }
-            let sixteenths = if bezier.is_some() { (end - start) / (BEATS_PER_QUARTER / 4) } else { 0 };
-            if !self.has_room(changes.len() + usize::try_from(sixteenths).unwrap_or(0)) {
+            let is_drawn = |beat: i64| bezier.is_some() && (beat - start) % SIXTEENTH == 0;
+            let drawn = || bezier.iter().flat_map(|_| (start..end).step_by(SIXTEENTH as usize).skip(1));
+            let others = || changes.iter().map(|(step, _)| *step).filter(|step| !is_drawn(*step));
+            if !self.has_room(drawn().count() + others().count()) {
                 return Lane::fixed(value as f32);
             }
-            let mut beats: Vec<i64> = changes.iter().map(|(step, _)| *step).collect();
-            if bezier.is_some() {
-                beats.extend((start..end).step_by((BEATS_PER_QUARTER / 4) as usize).skip(1));
-                beats.sort_unstable();
-                beats.dedup();
-            }
+            let mut beats: Vec<i64> = drawn().chain(others()).collect();
+            beats.sort_unstable();
             put(start, key.value, Curve::Line);
             beats.into_iter().for_each(|beat| put(beat, value_at(keys, beat), Curve::Line));
         }

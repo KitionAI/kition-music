@@ -4,6 +4,10 @@ Changes to Kition Music, newest first. A version is the `version` in `kit.json`.
 
 ## Unreleased
 
+## 0.2.2027010100
+
+- Changes since 0.2.2026123007.
+
 ## 0.2.2026123007
 
 - File > Import… asks for a MIDI file and brings it in, and a `.mid` file can be dropped on the editor. One

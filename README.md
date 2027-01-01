@@ -92,7 +92,7 @@ own units, 10,080 to a quarter note. The kit refuses it, and says so.
 
 ## Maturity
 
-Version 0.2.2026123007 · KHP 202612, conformance level `agent-ready`.
+Version 0.2.2027010100 · KHP 202612, conformance level `agent-ready`.
 
 | Works today | Partly there | Not yet |
 | --- | --- | --- |

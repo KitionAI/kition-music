@@ -774,3 +774,18 @@ async fn a_shared_command_names_the_tool_that_does_it() {
     }
     folder.kits.shutdown().await;
 }
+
+/// regressions/issue-create-takes-no-size: a song has no size of its own, so `music_create` lists no
+/// `size` and refuses one (`agent.createSize: false`); it took one and made the same file.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_new_song_takes_no_size() {
+    let folder = Folder::new();
+    let create = tools::offered(&folder.kits).into_iter().find(|tool| tool.name == "music_create").unwrap();
+    assert!(create.input_schema["properties"].get("size").is_none(), "{}", create.input_schema);
+    let refused = folder.call("music_create", json!({ "path": "Wide.kmusic", "size": { "width": 1280, "height": 720 } })).await.unwrap_err();
+    let said = refused["error"]["message"].as_str().unwrap_or_default();
+    assert!(said.contains("no size of their own") && said.contains("Nothing was created"), "{refused}");
+    assert!(!folder.at("Wide.kmusic").exists());
+    folder.ok("music_create", json!({ "path": "Wide.kmusic" })).await;
+    folder.kits.shutdown().await;
+}

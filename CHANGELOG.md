@@ -4,8 +4,9 @@ Changes to Kition Music, newest first. A version is the `version` in `kit.json`.
 
 ## Unreleased
 
-- `music_create` takes no `size`, and refuses one: a song has no size of its own. It took a size and made the same file without it.
+## 0.2.2027010117
 
+- `music_create` takes no `size`, and refuses one: a song has no size of its own. It took a size and made the same file without it.
 
 ## 0.2.2027010100
 

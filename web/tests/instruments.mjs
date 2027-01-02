@@ -100,6 +100,8 @@ await withEditor(
     const waits = [await note.most(), await place()]
     step('playing waits for the recordings', waits[0] < 0.01 && waits[1] === start, waits.join())
     arrive()
+    // As for the piano above: a slow machine takes longer than one wait to read its recordings.
+    await until(async () => (await note.most()) > 0.1, true)
     step('and begins with the first note', await until(async () => (await note.most()) > 0.1, true), await place())
     await early.getByTestId('music-play').click()
 

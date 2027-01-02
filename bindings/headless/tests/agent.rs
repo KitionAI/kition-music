@@ -157,7 +157,9 @@ async fn an_agent_measures_every_track_of_a_large_song() {
         );
         steps.push(json!({ "command": "clip.add", "params": { "track": format!("${name}"), "pattern": "$hit", "start": 0, "duration": 1 } }));
     }
-    for steps in [&steps[..1 + 2 * 30], &steps[1 + 2 * 30..]] {
+    // A run takes at most 50 steps.
+    let (first, rest) = steps.split_at(1 + 2 * 24);
+    for steps in std::iter::once(first).chain(rest.chunks(2 * 24)) {
         let mut steps = steps.to_vec();
         if steps[0]["command"] == "track.add" {
             let pattern = folder.song("Large.kmusic").model().patterns()[0].id.as_str().to_owned();
